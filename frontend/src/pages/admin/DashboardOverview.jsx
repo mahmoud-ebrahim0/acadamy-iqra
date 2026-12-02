@@ -4,7 +4,7 @@ import { fetchWithAuth, readJson } from '../../utils/api';
 import { useAdminLang } from '../../i18n/lang';
 import { formatSchedule, hasSchedule } from '../../utils/schedule';
 
-const PAYMENT_STATUSES = ['Pending', 'Paid', 'Failed', 'Refunded'];
+const PAYMENT_STATUSES = ['Pending', 'Awaiting Verification', 'Paid', 'Rejected', 'Failed', 'Refunded'];
 const FILTERS = ['all', 'pending', 'unassigned', 'noSchedule', 'paid'];
 const EMPTY_STATS = {
   totalCourses: 0, totalInstructors: 0, totalStudents: 0, newStudentsThisMonth: 0,
@@ -18,7 +18,7 @@ const money = (value) => `$${Number(value || 0).toLocaleString('en-US', { maximu
 // Which filter an enrollment belongs to (used by the filter pills and the "needs attention" cards).
 const matchesFilter = (enr, filter) => {
   switch (filter) {
-    case 'pending': return enr.paymentStatus === 'Pending';
+    case 'pending': return enr.paymentStatus === 'Pending' || enr.paymentStatus === 'Awaiting Verification';
     case 'unassigned': return !enr.instructor && enr.paymentStatus !== 'Failed';
     case 'noSchedule': return Boolean(enr.instructor) && !hasSchedule(enr);
     case 'paid': return enr.paymentStatus === 'Paid';
@@ -43,6 +43,7 @@ const DashboardOverview = () => {
   const [newSchedule, setNewSchedule] = useState('');
   const [newZoomLink, setNewZoomLink] = useState('');
   const [updateError, setUpdateError] = useState('');
+  const [newNote, setNewNote] = useState('');
   const [saving, setSaving] = useState(false);
 
   const fetchDashboardData = useCallback(async () => {
@@ -85,6 +86,7 @@ const DashboardOverview = () => {
     setUpdateError('');
     setEditingEnr(enr);
     setNewStatus(enr.paymentStatus);
+    setNewNote(enr.paymentNote || '');
     setNewInstructor(enr.instructor?._id || '');
     setNewSchedule(enr.scheduleTime || '');
     setNewZoomLink(enr.zoomLink || '');
@@ -99,6 +101,7 @@ const DashboardOverview = () => {
         method: 'PUT',
         body: JSON.stringify({
           paymentStatus: newStatus,
+          paymentNote: newNote,
           instructor: newInstructor === '' ? null : newInstructor,
           scheduleTime: newSchedule,
           zoomLink: newZoomLink
@@ -269,7 +272,8 @@ const DashboardOverview = () => {
                       <td>
                         <span className={`ov-pill status-${enr.paymentStatus}`}>{t(`status.${enr.paymentStatus}`)}</span>
                         <div className="ov-sub">
-                          {enr.paymentMethod && t(`method.${enr.paymentMethod}`)}
+                          {enr.paymentMethod && (t(`method.${enr.paymentMethod}`) === `method.${enr.paymentMethod}` ? enr.paymentMethod : t(`method.${enr.paymentMethod}`))}
+                          {enr.amount != null && enr.currency && <> · <bdi>{enr.amount} {enr.currency}</bdi>{enr.country && <> · {enr.country}</>}</>}
                           {enr.receiptUrl && <> · <a href={enr.receiptUrl} target="_blank" rel="noopener noreferrer">🧾 {t('overview.viewReceipt')}</a></>}
                         </div>
                       </td>
@@ -336,6 +340,17 @@ const DashboardOverview = () => {
                 <label htmlFor="ov-zoom">{t('overview.zoom')}</label>
                 <input id="ov-zoom" type="url" dir="ltr" className="form-control" value={newZoomLink} onChange={e => setNewZoomLink(e.target.value)} placeholder="https://zoom.us/j/..." />
               </div>
+
+              {editingEnr.amount != null && editingEnr.currency && (
+                <p className="acc-hint" style={{ marginTop: '1rem' }}>{t('overview.orderAmount', { amount: `${editingEnr.amount} ${editingEnr.currency}`, country: editingEnr.country || '—' })}</p>
+              )}
+              <small className="acc-hint">{t('overview.verifyHint')}</small>
+              {newStatus === 'Rejected' && (
+                <div className="acc-field" style={{ marginTop: '1rem' }}>
+                  <label htmlFor="ov-note">{t('overview.paymentNote')}</label>
+                  <input id="ov-note" type="text" className="form-control" maxLength={300} value={newNote} onChange={e => setNewNote(e.target.value)} />
+                </div>
+              )}
 
               {editingEnr.receiptUrl && (
                 <a href={editingEnr.receiptUrl} target="_blank" rel="noopener noreferrer" className="ov-receipt-link">🧾 {t('overview.viewReceipt')}</a>

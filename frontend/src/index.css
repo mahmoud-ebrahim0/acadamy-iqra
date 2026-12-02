@@ -5318,3 +5318,32 @@ h1, h2, h3, h4, h5, h6, .section-title {
 /* Keep dashboard pages inside the screen on phones (wide tables scroll inside their own box). */
 .admin-content { min-width: 0; }
 .ov-page, .ov-page > *, .ov-table-card { min-width: 0; max-width: 100%; }
+
+/* ---- Payments: country picker, bank details, status ---- */
+.pay-details { display: flex; flex-direction: column; gap: 0.55rem; }
+.pay-row { text-align: start; display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; background: #fff; border: 1px solid rgba(0,0,0,0.08); border-radius: 0.7rem; padding: 0.55rem 0.8rem; }
+.pay-row-label { color: var(--text-muted); font-size: 0.82rem; min-width: 7.5rem; }
+.pay-row-value { flex: 1 1 10rem; min-width: 0; text-align: start; font-family: monospace; font-size: 1rem; color: var(--text-color); word-break: break-all; font-weight: 700; }
+.pay-copy { border: 1px solid var(--primary-color); background: transparent; color: var(--primary-color); border-radius: 0.5rem; padding: 0.25rem 0.7rem; font-size: 0.8rem; cursor: pointer; font-weight: 700; }
+.pay-copy:hover { background: rgba(122, 27, 41, 0.08); }
+.pay-instructions { margin: 0.3rem 0 0; font-size: 0.9rem; color: var(--text-color); white-space: pre-line; }
+.pay-fees { margin: 0.2rem 0 0; font-size: 0.85rem; color: #b45309; }
+.pay-country-note { font-size: 0.82rem; color: var(--text-muted); margin-top: 0.4rem; }
+.pay-methods { display: flex; gap: 0.7rem; flex-wrap: wrap; }
+.pay-status { display: inline-block; padding: 0.2rem 0.7rem; border-radius: 999px; font-size: 0.82rem; font-weight: 700; }
+.pay-status.Pending { background: rgba(245, 158, 11, 0.15); color: #b45309; }
+.pay-status.Awaiting { background: rgba(37, 99, 235, 0.12); color: #1d4ed8; }
+.pay-status.Paid { background: rgba(5, 150, 105, 0.12); color: #047857; }
+.pay-status.Rejected, .pay-status.Failed { background: rgba(220, 38, 38, 0.1); color: #b91c1c; }
+.pay-status.Refunded { background: rgba(100, 116, 139, 0.12); color: #475569; }
+.pay-panel { background: var(--bg-secondary, #fff); border: 1px dashed rgba(56, 189, 248, 0.4); border-radius: 1rem; padding: 1rem; margin-top: 0.8rem; display: flex; flex-direction: column; gap: 0.7rem; }
+.ov-pill.status-Awaiting { background: rgba(37, 99, 235, 0.12); color: #1d4ed8; }
+.ov-pill.status-Rejected { background: rgba(220, 38, 38, 0.1); color: #b91c1c; }
+.mk-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.8rem; }
+.mk-method { border: 1px solid rgba(0,0,0,0.1); border-radius: 1rem; padding: 1rem; margin-top: 0.9rem; background: #fff; }
+.mk-method > header { display: flex; align-items: center; gap: 0.8rem; flex-wrap: wrap; margin-bottom: 0.7rem; }
+.mk-method > header strong { flex: 1; }
+.mk-tabs { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.mk-tabs button { border: 1px solid rgba(0,0,0,0.12); background: #fff; border-radius: 999px; padding: 0.4rem 1rem; cursor: pointer; font-weight: 700; }
+.mk-tabs button.active { background: var(--primary-color); color: #fff; border-color: var(--primary-color); }
+.mk-toggle { display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer; font-weight: 600; }

@@ -1,8 +1,11 @@
-import { useState } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { API_URL, readJson } from '../../utils/api';
 import { getRole, getToken, getUserName, saveSession } from '../../utils/auth';
 import { useCourse, formatPrice } from '../../utils/useCourse';
+import { countryOptions } from '../../utils/countries';
+import { formatMoney } from '../../utils/money';
+import PaymentDetails from '../../components/PaymentDetails';
 import { CourseStatusMessage } from './CourseDetails';
 import { useLang } from '../../i18n/lang';
 import LangToggle from '../../components/LangToggle';
@@ -12,13 +15,31 @@ const Checkout = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { course, status } = useCourse();
-  const { t } = useLang();
-  // Payment accounts come from the admin Settings page (env values are only a fallback).
+  const { t, lang } = useLang();
   const settings = useSiteSettings();
-  const paymentAccounts = {
-    'Vodafone Cash': settings.vodafoneCash || import.meta.env.VITE_VODAFONE_CASH_NUMBER || '',
-    InstaPay: settings.instapay || import.meta.env.VITE_INSTAPAY_ADDRESS || '',
-  };
+
+  // Country: detected from the visitor's IP as a default only; the student can always change it.
+  const [country, setCountry] = useState('');
+  const [detected, setDetected] = useState(null);
+  const [market, setMarket] = useState(null);
+  const [optionsError, setOptionsError] = useState(false);
+  const countries = useMemo(() => countryOptions(lang), [lang]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setOptionsError(false);
+    fetch(`${API_URL}/api/client/checkout-options${country ? `?country=${country}` : ''}`)
+      .then(async (res) => {
+        const data = await readJson(res);
+        if (cancelled) return;
+        if (!res.ok) throw new Error();
+        setDetected(data.detectedCountry);
+        if (!country) setCountry(data.country);
+        setMarket(data.market);
+      })
+      .catch(() => !cancelled && setOptionsError(true));
+    return () => { cancelled = true; };
+  }, [country]);
 
   // A logged-in student enrolls with their existing account (no need to retype details).
   const token = getToken();
@@ -34,12 +55,18 @@ const Checkout = () => {
     level: 'Beginner'
   });
 
-  const [paymentMethod, setPaymentMethod] = useState('Vodafone Cash');
+  const [paymentMethod, setPaymentMethod] = useState('');
   const [screenshot, setScreenshot] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(
     searchParams.get('payment') === 'cancelled' ? t('checkout.cancelled') : ''
   );
+
+  // Keep the chosen method valid for the current country (default: the first enabled one).
+  useEffect(() => {
+    if (!market) return;
+    if (!market.methods.some((m) => m.key === paymentMethod)) setPaymentMethod(market.methods[0]?.key || '');
+  }, [market, paymentMethod]);
 
   if (!course) {
     return (
@@ -50,7 +77,14 @@ const Checkout = () => {
   }
 
   const isFree = !(Number(course.price) > 0);
-  const needsScreenshot = !isFree && paymentMethod !== 'Credit Card';
+  const selectedMethod = market?.methods.find((m) => m.key === paymentMethod) || null;
+  const needsPayment = !isFree;
+  const methodLabel = (m) => {
+    if (lang === 'ar' && m.labelAr) return m.labelAr;
+    const key = `checkout.method.${m.key}`;
+    const known = t(key);
+    return known !== key ? known : m.label || m.key;
+  };
   const loginLink = `/login?redirect=${encodeURIComponent(`/checkout/${course._id}`)}`;
 
   const handleInputChange = (e) => {
@@ -59,8 +93,8 @@ const Checkout = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (needsScreenshot && !screenshot) {
-      setError(t('checkout.screenshotRequired'));
+    if (needsPayment && !selectedMethod) {
+      setError(t('checkout.noMethods'));
       return;
     }
 
@@ -76,7 +110,8 @@ const Checkout = () => {
       });
       payload.append('courseId', course._id);
       payload.append('paymentMethod', paymentMethod);
-      if (needsScreenshot && screenshot) {
+      payload.append('country', country);
+      if (needsPayment && screenshot) {
         payload.append('screenshot', screenshot);
       }
 
@@ -203,75 +238,81 @@ const Checkout = () => {
               </div>
               <div style={{ textAlign: 'end' }}>
                 <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: '0.3rem' }}>{t('checkout.totalPrice')}</p>
-                <h3 style={{ color: 'var(--primary-color)', fontSize: '1.5rem' }}>{formatPrice(course.price, t('courses.free'))}</h3>
+                <h3 style={{ color: 'var(--primary-color)', fontSize: '1.5rem', whiteSpace: 'nowrap' }}>{isFree ? t('courses.free') : market ? formatMoney(market.price, market.currency, lang) : '…'}</h3>
               </div>
             </div>
 
-            {/* Payment Methods */}
-            <div style={{ marginBottom: '1.5rem' }}>
-              <label className="form-label" style={{ color: 'var(--text-color)', marginBottom: '1rem', display: 'block' }}>{t('checkout.selectMethod')}</label>
-              <div style={{ display: 'flex', gap: '1rem', marginBottom: '1.5rem' }}>
-                {['Vodafone Cash', 'InstaPay', 'Credit Card'].map(method => (
-                  <button 
-                    key={method}
-                    type="button"
-                    onClick={() => setPaymentMethod(method)}
-                    style={{
-                      flex: 1, padding: '1rem 0.5rem', borderRadius: '1rem', border: '1px solid', cursor: 'pointer', transition: 'all 0.3s', fontWeight: 'bold', fontSize: '0.9rem',
-                      background: paymentMethod === method ? 'rgba(122, 27, 41, 0.08)' : '#ffffff',
-                      borderColor: paymentMethod === method ? 'var(--primary-color)' : 'rgba(0,0,0,0.1)',
-                      color: paymentMethod === method ? 'var(--primary-color)' : '#94a3b8',
-                      boxShadow: paymentMethod === method ? '0 0 15px rgba(250,204,21,0.2)' : 'none'
-                    }}
-                  >
-                    {t(`checkout.method.${method}`)}
-                  </button>
-                ))}
-              </div>
+            {/* Country */}
+            <div className="form-group" style={{ marginBottom: '1.5rem' }}>
+              <label className="form-label" htmlFor="checkout-country" style={{ color: 'var(--text-color)' }}>{t('checkout.country')}</label>
+              <select id="checkout-country" className="form-control" value={country} onChange={(e) => setCountry(e.target.value)}>
+                {!country && <option value="">…</option>}
+                {countries.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+              </select>
+              <p className="pay-country-note">
+                {detected && detected === country ? t('checkout.countryDetected') : t('checkout.countryHint')}
+              </p>
             </div>
 
-            {/* Dynamic Payment Details */}
-            {needsScreenshot && (
-              <div style={{ background: 'rgba(56, 189, 248, 0.05)', padding: '1.5rem', borderRadius: '1rem', border: '1px dashed rgba(56, 189, 248, 0.3)', marginBottom: '2rem' }}>
-                <p style={{ color: 'var(--text-color)', marginBottom: '1rem', fontSize: '0.95rem' }}>
-                  {t('checkout.transferTo', { price: formatPrice(course.price, t('courses.free')), method: t(`checkout.method.${paymentMethod}`) })}
-                </p>
-                {paymentAccounts[paymentMethod] ? (
-                  <div style={{ background: 'var(--primary-color)', padding: '1rem', borderRadius: '0.8rem', textAlign: 'center', marginBottom: '1.5rem' }}>
-                    <span dir="ltr" style={{ fontSize: '1.5rem', color: 'white', letterSpacing: '2px', fontFamily: 'monospace', wordBreak: 'break-all' }}>
-                      {paymentAccounts[paymentMethod]}
-                    </span>
-                  </div>
-                ) : (
-                  <div style={{ background: 'rgba(37, 211, 102, 0.1)', border: '1px solid rgba(37, 211, 102, 0.4)', padding: '1rem', borderRadius: '0.8rem', textAlign: 'center', marginBottom: '1.5rem' }}>
-                    <p style={{ margin: '0 0 0.6rem', color: 'var(--text-color)' }}>{t('checkout.accountOnWhatsapp')}</p>
-                    <a href={`https://wa.me/${whatsappDigits(settings)}`} target="_blank" rel="noopener noreferrer" style={{ color: '#128C7E', fontWeight: 700 }}>💬 {t('checkout.askOnWhatsapp')}</a>
+            {optionsError && (
+              <p style={{ color: '#b91c1c', marginBottom: '1rem' }}>{t('checkout.optionsError')}</p>
+            )}
+
+            {needsPayment && market && (
+              <>
+                <div style={{ marginBottom: '1.5rem' }}>
+                  <label className="form-label" style={{ color: 'var(--text-color)', marginBottom: '1rem', display: 'block' }}>{t('checkout.selectMethod')}</label>
+                  {market.methods.length === 0 ? (
+                    <div style={{ background: 'rgba(37, 211, 102, 0.1)', border: '1px solid rgba(37, 211, 102, 0.4)', padding: '1rem', borderRadius: '0.8rem', textAlign: 'center' }}>
+                      <p style={{ margin: '0 0 0.6rem', color: 'var(--text-color)' }}>{t('checkout.noMethods')}</p>
+                      <a href={`https://wa.me/${whatsappDigits(settings)}`} target="_blank" rel="noopener noreferrer" style={{ color: '#128C7E', fontWeight: 700 }}>💬 {t('checkout.askOnWhatsapp')}</a>
+                    </div>
+                  ) : (
+                    <div className="pay-methods">
+                      {market.methods.map(m => (
+                        <button
+                          key={m.key}
+                          type="button"
+                          onClick={() => setPaymentMethod(m.key)}
+                          style={{
+                            flex: '1 1 140px', padding: '1rem 0.5rem', borderRadius: '1rem', border: '1px solid', cursor: 'pointer', transition: 'all 0.3s', fontWeight: 'bold', fontSize: '0.9rem',
+                            background: paymentMethod === m.key ? 'rgba(122, 27, 41, 0.08)' : '#ffffff',
+                            borderColor: paymentMethod === m.key ? 'var(--primary-color)' : 'rgba(0,0,0,0.1)',
+                            color: paymentMethod === m.key ? 'var(--primary-color)' : '#94a3b8',
+                            boxShadow: paymentMethod === m.key ? '0 0 15px rgba(250,204,21,0.2)' : 'none'
+                          }}
+                        >
+                          {methodLabel(m)}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {selectedMethod && (
+                  <div style={{ background: 'rgba(56, 189, 248, 0.05)', padding: '1.5rem', borderRadius: '1rem', border: '1px dashed rgba(56, 189, 248, 0.3)', marginBottom: '2rem' }}>
+                    <p style={{ color: 'var(--text-color)', marginBottom: '1rem', fontSize: '0.95rem' }}>
+                      {t('checkout.transferTo', { price: formatMoney(market.price, market.currency, lang), method: methodLabel(selectedMethod) })}
+                    </p>
+                    <PaymentDetails method={selectedMethod} />
+                    <div className="form-group" style={{ marginBottom: 0, marginTop: '1.2rem' }}>
+                      <label className="form-label" style={{ color: 'var(--text-color)', fontSize: '0.9rem' }}>{t('checkout.uploadScreenshot')}</label>
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        onChange={(e) => setScreenshot(e.target.files[0])}
+                        style={{ width: '100%', padding: '0.8rem', background: '#ffffff', borderRadius: '0.5rem', color: 'var(--text-muted)', border: '1px solid rgba(0,0,0,0.1)' }}
+                      />
+                      {screenshot && <p style={{ color: 'var(--accent-color)', fontSize: '0.85rem', marginTop: '0.5rem' }}>{t('checkout.fileSelected', { name: screenshot.name })}</p>}
+                      <p className="pay-country-note">{t('checkout.receiptLater')}</p>
+                      <p className="pay-country-note">{t('checkout.verifyNote')}</p>
+                    </div>
                   </div>
                 )}
-                
-                <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label className="form-label" style={{ color: 'var(--text-color)', fontSize: '0.9rem' }}>{t('checkout.uploadScreenshot')}</label>
-                  <input 
-                    type="file" 
-                    accept="image/*"
-                    onChange={(e) => setScreenshot(e.target.files[0])}
-                    style={{ 
-                      width: '100%', padding: '0.8rem', background: '#ffffff', borderRadius: '0.5rem', color: 'var(--text-muted)',
-                      border: '1px solid rgba(0,0,0,0.1)'
-                    }} 
-                  />
-                  {screenshot && <p style={{ color: 'var(--accent-color)', fontSize: '0.85rem', marginTop: '0.5rem' }}>{t('checkout.fileSelected', { name: screenshot.name })}</p>}
-                </div>
-              </div>
+              </>
             )}
 
-            {!isFree && paymentMethod === 'Credit Card' && (
-              <div style={{ background: 'rgba(255,255,255,0.02)', padding: '1.5rem', borderRadius: '1rem', border: '1px solid rgba(0,0,0,0.05)', marginBottom: '2rem' }}>
-                <p style={{ color: 'var(--text-color)', textAlign: 'center' }}>{t('checkout.stripeNote')}</p>
-              </div>
-            )}
-
-            <button type="submit" disabled={loading || loggedInStaff} className="btn btn-accent" style={{ width: '100%', padding: '1.2rem', fontSize: '1.2rem', marginTop: 'auto', textShadow: '0 0 10px rgba(56,189,248,0.5)', boxShadow: '0 10px 30px rgba(56, 189, 248, 0.2)' }}>
+            <button type="submit" disabled={loading || loggedInStaff || (needsPayment && !selectedMethod)} className="btn btn-accent" style={{ width: '100%', padding: '1.2rem', fontSize: '1.2rem', marginTop: 'auto', textShadow: '0 0 10px rgba(56,189,248,0.5)', boxShadow: '0 10px 30px rgba(56, 189, 248, 0.2)' }}>
               {loading ? t('checkout.processing') : t('checkout.confirm')}
             </button>
           </div>

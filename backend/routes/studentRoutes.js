@@ -5,6 +5,9 @@ import Attendance from '../models/Attendance.js';
 import mongoose from 'mongoose';
 import { validateIdParam } from '../utils/validation.js';
 import { protect, authorize } from '../middleware/authMiddleware.js';
+import { upload, fileUrl, discardUpload } from '../config/cloudinary.js';
+import { notifyAdmins } from '../utils/notify.js';
+import { checkoutLimiter } from '../middleware/rateLimit.js';
 
 const router = express.Router();
 
@@ -13,6 +16,24 @@ router.use(protect, authorize('student'));
 router.param('enrollmentId', validateIdParam);
 
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+// Upload (or replace) the transfer receipt of an unpaid bank / wallet order.
+// This only moves the order to "Awaiting Verification". The course is NOT activated until an admin confirms the money arrived.
+router.post('/enrollments/:enrollmentId/receipt', checkoutLimiter, upload.single('screenshot'), async (req, res) => {
+    const fail = (status, message) => { discardUpload(req.file); return res.status(status).json({ success: false, message }); };
+    if (!req.file) return fail(400, 'Please choose the receipt image.');
+    const enrollment = await Enrollment.findOne({ _id: req.params.enrollmentId, student: req.user._id }).populate('course', 'title');
+    if (!enrollment) return fail(404, 'Order not found.');
+    if (!['Pending', 'Rejected', 'Awaiting Verification'].includes(enrollment.paymentStatus)) {
+        return fail(409, 'This order does not need a receipt.');
+    }
+    enrollment.receiptUrl = fileUrl(req, req.file);
+    enrollment.paymentStatus = 'Awaiting Verification';
+    enrollment.paymentNote = '';
+    await enrollment.save();
+    await notifyAdmins('receiptUploaded', { student: req.user.name, course: enrollment.course?.title }, '/admin');
+    res.json({ success: true, paymentStatus: enrollment.paymentStatus });
+});
 
 // The student is always taken from the token – never from the query string.
 router.get('/dashboard', async (req, res) => {
