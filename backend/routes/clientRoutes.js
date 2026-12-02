@@ -8,7 +8,8 @@ import { isMailConfigured, sendMail } from '../utils/mailer.js';
 import { isProduction } from '../config/env.js';
 import Instructor from '../models/Instructor.js';
 import User from '../models/User.js';
-import Enrollment, { PAYMENT_METHODS, STUDENT_LEVELS } from '../models/Enrollment.js';
+import Enrollment, { STUDENT_LEVELS } from '../models/Enrollment.js';
+import { detectCountry, normalizeCountry, findMarket, publicMarket, methodIsUsable } from '../utils/markets.js';
 import { upload, fileUrl, discardUpload } from '../config/cloudinary.js';
 import { stripe } from '../config/stripe.js';
 import { FRONTEND_URL } from '../config/env.js';
@@ -256,6 +257,17 @@ const resolveCheckoutUser = async (req, body) => {
     return { user };
 };
 
+// Country (from the visitor's IP via the hosting proxy; null when unknown), price, currency and the
+// payment methods that are enabled and have real data for that market. IP is only a default, never proof.
+router.get('/checkout-options', async (req, res) => {
+    const detected = detectCountry(req);
+    const requested = normalizeCountry(req.query.country);
+    const country = requested || detected || 'EG';
+    const market = await findMarket(country);
+    if (!market) return res.status(503).json({ success: false, message: 'Payments are not set up yet.' });
+    res.json({ detectedCountry: detected, country, market: await publicMarket(market) });
+});
+
 router.post('/checkout', checkoutLimiter, optionalAuth, upload.single('screenshot'), async (req, res) => {
     const body = req.body || {};
     const fail = (status, message) => {
@@ -263,20 +275,34 @@ router.post('/checkout', checkoutLimiter, optionalAuth, upload.single('screensho
         return res.status(status).json({ success: false, message });
     };
 
-    const { courseId, paymentMethod } = body;
+    const { courseId } = body;
     if (!isValidObjectId(courseId)) return fail(400, 'Invalid course.');
-    if (!PAYMENT_METHODS.includes(paymentMethod)) return fail(400, 'Please choose a valid payment method.');
 
     const course = await Course.findOne({ _id: courseId, ...PUBLISHED });
     if (!course) return fail(404, 'Course not found.');
 
-    const price = parsePrice(course.price);
-    if (price === null) return fail(500, 'This course has an invalid price. Please contact the academy.');
+    const listPrice = parsePrice(course.price);
+    if (listPrice === null) return fail(500, 'This course has an invalid price. Please contact the academy.');
+    const isFree = listPrice === 0;
 
-    const isFree = price === 0;
-    const isCard = paymentMethod === 'Credit Card' && !isFree;
-    if (!isFree && !isCard && !req.file) return fail(400, 'Please upload a screenshot of your transfer.');
-    if (isCard && !stripe) return fail(503, 'Card payments are not available right now. Please choose another payment method.');
+    // Country, currency and price are decided HERE from the admin's market settings.
+    // Whatever price the browser displayed is ignored.
+    const country = normalizeCountry(body.country) || detectCountry(req) || 'EG';
+    const market = await findMarket(country);
+    if (!market) return fail(503, 'Payments are not set up yet. Please contact the academy.');
+    const price = isFree ? 0 : market.price;
+
+    let paymentMethod = '';
+    if (!isFree) {
+        const settings = await Setting.getSite();
+        const chosen = (market.methods || []).find((m) => m.key === body.paymentMethod);
+        if (!chosen || !methodIsUsable(chosen, settings)) {
+            return fail(400, 'This payment method is not available in your country. Please choose another one.');
+        }
+        paymentMethod = chosen.key;
+    }
+    // Card payments (Stripe) are not offered at this stage: no market method uses them.
+    const isCard = false;
 
     const result = await resolveCheckoutUser(req, body);
     if (!result.user) return fail(result.status, result.message);
@@ -294,7 +320,7 @@ router.post('/checkout', checkoutLimiter, optionalAuth, upload.single('screensho
     const duplicate = await Enrollment.exists({
         student: user._id,
         course: course._id,
-        paymentStatus: mongoose.trusted({ $in: ['Paid', 'Pending'] }),
+        paymentStatus: mongoose.trusted({ $in: ['Paid', 'Pending', 'Awaiting Verification'] }),
     });
     if (duplicate) return fail(409, 'You are already enrolled in this course. Check your dashboard.');
 
@@ -304,17 +330,20 @@ router.post('/checkout', checkoutLimiter, optionalAuth, upload.single('screensho
         course: course._id,
         instructor: null,
         status: isFree ? 'Active' : 'Pending',
-        paymentStatus: isFree ? 'Paid' : 'Pending',
+        // A receipt only moves the order to "Awaiting Verification". Only an admin can set it to Paid.
+        paymentStatus: isFree ? 'Paid' : req.file ? 'Awaiting Verification' : 'Pending',
         paymentMethod,
-        receiptUrl: isFree || isCard ? '' : fileUrl(req, req.file),
+        receiptUrl: isFree ? '' : fileUrl(req, req.file),
+        country,
+        currency: market.currency,
+        amount: price,
         whatsapp: cleanText(body.whatsapp, 30),
         studentAge: age >= 3 && age <= 120 ? age : undefined,
         level: STUDENT_LEVELS.includes(body.level) ? body.level : '',
     });
-    if (isFree || isCard) discardUpload(req.file);
+    if (isFree) discardUpload(req.file);
     await enrollment.save();
-    // Card payments notify the admin once Stripe confirms them (stripeWebhook.js).
-    if (!isCard) await notifyAdmins('newEnrollment', { student: user.name, course: course.title }, '/admin');
+    await notifyAdmins(enrollment.receiptUrl ? 'receiptUploaded' : 'newEnrollment', { student: user.name, course: course.title }, '/admin');
 
     if (!isCard) {
         return res.status(201).json(authResponse(user));
@@ -331,7 +360,7 @@ router.post('/checkout', checkoutLimiter, optionalAuth, upload.single('screensho
             line_items: [
                 {
                     price_data: {
-                        currency: 'usd',
+                        currency: String(market.currency).toLowerCase(),
                         product_data: { name: course.title },
                         unit_amount: Math.round(price * 100), // Stripe expects cents
                     },

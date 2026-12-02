@@ -4,9 +4,9 @@ import mongoose from 'mongoose';
 // so it shows in the reader's language (Arabic / English).
 export const NOTIFICATION_TYPES = [
     // Admin
-    'newConsultation', 'newEnrollment', 'newPayoutRequest',
+    'newConsultation', 'newEnrollment', 'receiptUploaded', 'newPayoutRequest',
     // Student
-    'paymentApproved', 'instructorAssigned', 'scheduleUpdated', 'newReport', 'newMessage',
+    'paymentApproved', 'paymentRejected', 'instructorAssigned', 'scheduleUpdated', 'newReport', 'newMessage',
     // Instructor
     'newStudent', 'payoutPaid', 'payoutRejected',
 ];

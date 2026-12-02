@@ -8,7 +8,7 @@ const POLL_MS = 60 * 1000;
 const PANEL_WIDTH = 360;
 
 const ICONS = {
-  newConsultation: '💬', newEnrollment: '🧾', newPayoutRequest: '💸',
+  newConsultation: '💬', newEnrollment: '🧾', receiptUploaded: '🧾', paymentRejected: '⚠️', newPayoutRequest: '💸',
   paymentApproved: '✅', instructorAssigned: '👨‍🏫', scheduleUpdated: '📅', newReport: '📝', newMessage: '✉️',
   newStudent: '🎓', payoutPaid: '💰', payoutRejected: '⛔',
 };
