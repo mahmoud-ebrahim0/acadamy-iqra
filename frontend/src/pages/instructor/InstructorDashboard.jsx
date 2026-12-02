@@ -13,12 +13,13 @@ import PaymentBadge from '../../components/PaymentBadge';
 import PublicProfileCard from './PublicProfileCard';
 import StudentDetail from './StudentDetail';
 import ReportsPage from './ReportsPage';
+import Inbox from '../../components/Inbox';
 import { WEEK_ORDER, dayName, formatClock, formatSchedule, hasSchedule } from '../../utils/schedule';
 
 // Sidebar sections and their pages.
 const TAB_GROUPS = [
   { key: 'main', tabs: ['dashboard', 'schedule'] },
-  { key: 'students', tabs: ['students', 'attendance', 'reports'] },
+  { key: 'students', tabs: ['students', 'attendance', 'reports', 'inbox'] },
   { key: 'account', tabs: ['wallet', 'account'] },
 ];
 const PAYOUT_METHODS = ['Vodafone Cash', 'InstaPay', 'PayPal', 'Bank Transfer'];
@@ -142,7 +143,7 @@ const InstructorDashboard = () => {
     setActiveTab(tabParam);
     setStudentViewId(null);
     fetchDashboardData();
-    setSearchParams({}, { replace: true });
+    setSearchParams(searchParams.get('with') ? { with: searchParams.get('with') } : {}, { replace: true });
   }, [tabParam, fetchDashboardData, setSearchParams]);
 
   const flashRow = (id, state) => {
@@ -568,6 +569,8 @@ const InstructorDashboard = () => {
           />
         );
 
+      case 'inbox':
+        return <Inbox />;
       case 'reports':
         return <ReportsPage key={reportFor || 'reports'} students={students} initialEnrollmentId={reportFor} />;
 

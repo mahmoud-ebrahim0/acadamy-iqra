@@ -11,6 +11,7 @@ import StudentAttendance from './pages/student/StudentAttendance';
 import StudentReports from './pages/student/StudentReports';
 import BrowseCourses from './pages/student/BrowseCourses';
 import StudentProfilePage from './pages/student/StudentProfilePage';
+import Inbox from './components/Inbox';
 import StudentRedirect from './components/StudentRedirect';
 import RadioPage from './pages/client/RadioPage';
 import LiveHaramainPage from './pages/client/LiveHaramainPage';
@@ -28,6 +29,7 @@ import InstructorActivity from './pages/admin/InstructorActivity';
 import ManageStudents from './pages/admin/ManageStudents';
 import ManageConsultations from './pages/admin/ManageConsultations';
 import SiteSettings from './pages/admin/SiteSettings';
+import ManageMarkets from './pages/admin/ManageMarkets';
 import ProtectedRoute from './components/ProtectedRoute';
 import LangProvider from './i18n/LangProvider';
 import ScrollToTop from './components/ScrollToTop';
@@ -54,6 +56,7 @@ function App() {
             <Route path="pages" element={<ManagePages />} />
             <Route path="students" element={<ManageStudents />} />
             <Route path="consultations" element={<ManageConsultations />} />
+            <Route path="markets" element={<ManageMarkets />} />
             <Route path="settings" element={<SiteSettings />} />
             {/* Fallback for other admin routes for now */}
             <Route path="*" element={<DashboardOverview />} />
@@ -82,6 +85,7 @@ function App() {
             <Route path="courses" element={<MyCourses />} />
             <Route path="attendance" element={<StudentAttendance />} />
             <Route path="reports" element={<StudentReports />} />
+            <Route path="inbox" element={<Inbox />} />
             <Route path="browse" element={<BrowseCourses />} />
             <Route path="profile" element={<StudentProfilePage />} />
             <Route path="*" element={<Navigate to="/dashboard" replace />} />

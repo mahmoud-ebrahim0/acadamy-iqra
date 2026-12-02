@@ -1,6 +1,7 @@
 import { Link, useOutletContext } from 'react-router-dom';
 import { useLang } from '../../i18n/lang';
 import { formatSchedule, hasSchedule } from '../../utils/schedule';
+import StudentPaymentPanel from '../../components/StudentPaymentPanel';
 
 const zoomHref = (link) => (/^https?:\/\//.test(link) ? link : `https://${link}`);
 
@@ -10,7 +11,7 @@ const zoomHref = (link) => (/^https?:\/\//.test(link) ? link : `https://${link}`
  */
 const MyCourses = () => {
   const { t, lang } = useLang();
-  const { enrollments } = useOutletContext();
+  const { enrollments, reload } = useOutletContext();
 
   // Courses with a teacher first.
   const sorted = [...enrollments].sort((a, b) => Number(Boolean(b.instructor)) - Number(Boolean(a.instructor)));
@@ -48,6 +49,10 @@ const MyCourses = () => {
                     <h3>{enr.course?.title || t('student.courseUnavailable')}</h3>
                     {enr.course?.level && <span className="crs-level">{enr.course.level}</span>}
                   </div>
+
+                  {enr.paymentStatus && enr.paymentStatus !== 'Paid' && enr.amount > 0 && (
+                    <StudentPaymentPanel enrollment={enr} onChanged={reload} />
+                  )}
 
                   {preparing ? (
                     <div className="portal-preparing">

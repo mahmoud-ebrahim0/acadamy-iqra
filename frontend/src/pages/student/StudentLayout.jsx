@@ -11,7 +11,7 @@ import logo from '../../assets/tarteel-logo-maroon.png';
 // Sidebar sections and their pages (paths are relative to /dashboard).
 const NAV_GROUPS = [
   { key: 'main', links: [{ to: '', key: 'home', end: true }, { to: 'courses', key: 'courses' }] },
-  { key: 'learning', links: [{ to: 'attendance', key: 'attendance' }, { to: 'reports', key: 'reports' }] },
+  { key: 'learning', links: [{ to: 'attendance', key: 'attendance' }, { to: 'reports', key: 'reports' }, { to: 'inbox', key: 'inbox' }] },
   { key: 'more', links: [{ to: 'browse', key: 'browse' }, { to: 'profile', key: 'profile' }] },
 ];
 

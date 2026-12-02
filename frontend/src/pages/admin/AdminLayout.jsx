@@ -40,6 +40,7 @@ const AdminLayout = () => {
           <Link to="/admin/instructors" className={isActive('/admin/instructors')}>{t('nav.instructors')}</Link>
           <Link to="/admin/payouts" className={isActive('/admin/payouts')}>{t('nav.payouts')}</Link>
           <Link to="/admin/pages" className={isActive('/admin/pages')}>{t('nav.pages')}</Link>
+          <Link to="/admin/markets" className={isActive('/admin/markets')}>{t('nav.payments')}</Link>
           <Link to="/admin/settings" className={isActive('/admin/settings')}>{t('nav.settings')}</Link>
 
           <button onClick={handleLogout} className="admin-nav-logout">{t('nav.logout')}</button>

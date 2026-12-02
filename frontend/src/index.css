@@ -5318,3 +5318,64 @@ h1, h2, h3, h4, h5, h6, .section-title {
 /* Keep dashboard pages inside the screen on phones (wide tables scroll inside their own box). */
 .admin-content { min-width: 0; }
 .ov-page, .ov-page > *, .ov-table-card { min-width: 0; max-width: 100%; }
+
+/* ---- Inbox (student <-> teacher messages) ---- */
+.inbox { display: grid; grid-template-columns: 320px 1fr; height: calc(100vh - 220px); min-height: 460px; background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; overflow: hidden; }
+.inbox-list { border-inline-end: 1px solid #e5e7eb; overflow-y: auto; padding: 0.75rem; display: flex; flex-direction: column; gap: 0.35rem; }
+.inbox-search { padding: 0.6rem 0.8rem; border: 1px solid #d1d5db; border-radius: 10px; font: inherit; margin-bottom: 0.4rem; }
+.inbox-contact { display: flex; align-items: center; gap: 0.7rem; padding: 0.65rem; border: 0; background: transparent; border-radius: 10px; cursor: pointer; text-align: start; font: inherit; }
+.inbox-contact:hover, .inbox-contact.active { background: #f3ece8; }
+.inbox-avatar { flex: none; width: 40px; height: 40px; border-radius: 50%; background: #7a1f2b; color: #fff; display: grid; place-items: center; font-weight: 800; }
+.inbox-contact-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.inbox-contact-text small, .inbox-thread-head small { color: #6b7280; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.inbox-badge { background: #7a1f2b; color: #fff; border-radius: 999px; font-size: 0.75rem; font-weight: 700; padding: 0.1rem 0.5rem; }
+.inbox-thread { display: flex; flex-direction: column; min-width: 0; }
+.inbox-thread-head { display: flex; align-items: center; gap: 0.7rem; padding: 0.8rem 1rem; border-bottom: 1px solid #e5e7eb; }
+.inbox-thread-head div { display: flex; flex-direction: column; min-width: 0; }
+.inbox-back { display: none; border: 0; background: none; font-size: 1.3rem; cursor: pointer; }
+.inbox-messages { flex: 1; overflow-y: auto; padding: 1rem; display: flex; flex-direction: column; gap: 0.5rem; background: #faf7f5; }
+.inbox-msg { max-width: 72%; padding: 0.55rem 0.8rem; border-radius: 14px; overflow-wrap: anywhere; }
+.inbox-msg p { margin: 0; white-space: pre-wrap; }
+.inbox-msg small { display: block; font-size: 0.7rem; opacity: 0.65; margin-top: 0.2rem; }
+.inbox-msg.mine { align-self: flex-end; background: #7a1f2b; color: #fff; border-end-end-radius: 4px; }
+.inbox-msg.theirs { align-self: flex-start; background: #fff; border: 1px solid #e5e7eb; border-end-start-radius: 4px; }
+.inbox-compose { display: flex; gap: 0.5rem; padding: 0.75rem; border-top: 1px solid #e5e7eb; }
+.inbox-compose input { flex: 1; padding: 0.7rem 0.9rem; border: 1px solid #d1d5db; border-radius: 10px; font: inherit; }
+.inbox-compose button { padding: 0 1.2rem; border: 0; border-radius: 10px; background: #7a1f2b; color: #fff; font-weight: 700; cursor: pointer; font: inherit; }
+.inbox-compose button:disabled { opacity: 0.5; cursor: default; }
+.inbox-empty { flex: 1; display: grid; place-content: center; text-align: center; color: #6b7280; }
+.inbox-muted { color: #6b7280; padding: 0.5rem; }
+@media (max-width: 760px) {
+  .inbox { grid-template-columns: 1fr; height: calc(100vh - 160px); }
+  .inbox-hide-mobile { display: none; }
+  .inbox-back { display: block; }
+}
+
+/* ---- Payments: country picker, bank details, status ---- */
+.pay-details { display: flex; flex-direction: column; gap: 0.55rem; }
+.pay-row { text-align: start; display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; background: #fff; border: 1px solid rgba(0,0,0,0.08); border-radius: 0.7rem; padding: 0.55rem 0.8rem; }
+.pay-row-label { color: var(--text-muted); font-size: 0.82rem; min-width: 7.5rem; }
+.pay-row-value { flex: 1 1 10rem; min-width: 0; text-align: start; font-family: monospace; font-size: 1rem; color: var(--text-color); word-break: break-all; font-weight: 700; }
+.pay-copy { border: 1px solid var(--primary-color); background: transparent; color: var(--primary-color); border-radius: 0.5rem; padding: 0.25rem 0.7rem; font-size: 0.8rem; cursor: pointer; font-weight: 700; }
+.pay-copy:hover { background: rgba(122, 27, 41, 0.08); }
+.pay-instructions { margin: 0.3rem 0 0; font-size: 0.9rem; color: var(--text-color); white-space: pre-line; }
+.pay-fees { margin: 0.2rem 0 0; font-size: 0.85rem; color: #b45309; }
+.pay-country-note { font-size: 0.82rem; color: var(--text-muted); margin-top: 0.4rem; }
+.pay-methods { display: flex; gap: 0.7rem; flex-wrap: wrap; }
+.pay-status { display: inline-block; padding: 0.2rem 0.7rem; border-radius: 999px; font-size: 0.82rem; font-weight: 700; }
+.pay-status.Pending { background: rgba(245, 158, 11, 0.15); color: #b45309; }
+.pay-status.Awaiting { background: rgba(37, 99, 235, 0.12); color: #1d4ed8; }
+.pay-status.Paid { background: rgba(5, 150, 105, 0.12); color: #047857; }
+.pay-status.Rejected, .pay-status.Failed { background: rgba(220, 38, 38, 0.1); color: #b91c1c; }
+.pay-status.Refunded { background: rgba(100, 116, 139, 0.12); color: #475569; }
+.pay-panel { background: var(--bg-secondary, #fff); border: 1px dashed rgba(56, 189, 248, 0.4); border-radius: 1rem; padding: 1rem; margin-top: 0.8rem; display: flex; flex-direction: column; gap: 0.7rem; }
+.ov-pill.status-Awaiting { background: rgba(37, 99, 235, 0.12); color: #1d4ed8; }
+.ov-pill.status-Rejected { background: rgba(220, 38, 38, 0.1); color: #b91c1c; }
+.mk-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.8rem; }
+.mk-method { border: 1px solid rgba(0,0,0,0.1); border-radius: 1rem; padding: 1rem; margin-top: 0.9rem; background: #fff; }
+.mk-method > header { display: flex; align-items: center; gap: 0.8rem; flex-wrap: wrap; margin-bottom: 0.7rem; }
+.mk-method > header strong { flex: 1; }
+.mk-tabs { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.mk-tabs button { border: 1px solid rgba(0,0,0,0.12); background: #fff; border-radius: 999px; padding: 0.4rem 1rem; cursor: pointer; font-weight: 700; }
+.mk-tabs button.active { background: var(--primary-color); color: #fff; border-color: var(--primary-color); }
+.mk-toggle { display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer; font-weight: 600; }

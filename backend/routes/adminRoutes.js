@@ -8,6 +8,8 @@ import Attendance from '../models/Attendance.js';
 import ClassReport from '../models/ClassReport.js';
 import Payout from '../models/Payout.js';
 import Page, { PAGE_SLUGS } from '../models/Page.js';
+import Market, { METHOD_TYPES } from '../models/Market.js';
+import { ensureMarkets } from '../utils/markets.js';
 import { protect, adminOnly } from '../middleware/authMiddleware.js';
 import { authLimiter } from '../middleware/rateLimit.js';
 import { upload, fileUrl, discardUpload } from '../config/cloudinary.js';
@@ -59,7 +61,7 @@ router.get('/courses', async (req, res) => {
                     _id: '$course',
                     students: { $sum: 1 },
                     active: { $sum: { $cond: [{ $eq: ['$paymentStatus', 'Paid'] }, 1, 0] } },
-                    pending: { $sum: { $cond: [{ $eq: ['$paymentStatus', 'Pending'] }, 1, 0] } },
+                    pending: { $sum: { $cond: [{ $in: ['$paymentStatus', ['Pending', 'Awaiting Verification']] }, 1, 0] } },
                 },
             },
         ]),
@@ -446,7 +448,7 @@ router.put('/pages/:slug', async (req, res) => {
     const page = await Page.findOneAndUpdate(
         { slug },
         { slug, en: en.value, ar: ar.value },
-        { upsert: true, new: true, runValidators: true }
+        { upsert: true, returnDocument: 'after', runValidators: true }
     ).lean();
     res.json(page);
 });
@@ -517,7 +519,7 @@ router.get('/stats', async (req, res) => {
         attendanceThisMonth: { present, absent, rate: monthAttendance.length ? Math.round((present / monthAttendance.length) * 100) : null },
         // Things waiting for the admin.
         needsAttention: {
-            pendingPayments: enrollments.filter((e) => e.paymentStatus === 'Pending').length,
+            pendingPayments: enrollments.filter((e) => e.paymentStatus === 'Pending' || e.paymentStatus === 'Awaiting Verification').length,
             unassigned: enrollments.filter((e) => !e.instructor && e.paymentStatus !== 'Failed').length,
             noSchedule: enrollments.filter((e) => e.instructor && !(e.scheduleDays?.length) && !e.scheduleTime).length,
             pendingPayouts: pendingPayouts.length,
@@ -534,7 +536,7 @@ router.get('/enrollments', async (req, res) => {
 });
 
 router.put('/enrollments/:id', async (req, res) => {
-    const { paymentStatus, instructor, scheduleTime, zoomLink } = req.body || {};
+    const { paymentStatus, instructor, scheduleTime, zoomLink, paymentNote } = req.body || {};
     const update = {};
 
     if (paymentStatus !== undefined) {
@@ -543,6 +545,7 @@ router.put('/enrollments/:id', async (req, res) => {
         }
         update.paymentStatus = paymentStatus;
     }
+    if (paymentNote !== undefined) update.paymentNote = cleanText(paymentNote, 300);
 
     if (instructor !== undefined) {
         if (instructor === null || instructor === '') {
@@ -580,11 +583,15 @@ router.put('/enrollments/:id', async (req, res) => {
     const newInstructor = update.instructor && enrollment.isModified('instructor') ? update.instructor : null;
     // A confirmed payment activates the enrollment.
     if (update.paymentStatus === 'Paid' && enrollment.status === 'Pending') enrollment.status = 'Active';
+    // A rejected payment never gives access to the course.
+    if (update.paymentStatus === 'Rejected' && enrollment.status === 'Active') enrollment.status = 'Pending';
+    const becameRejected = update.paymentStatus === 'Rejected' && enrollment.isModified('paymentStatus');
     await enrollment.save();
 
     const full = await populateEnrollment(Enrollment.findById(enrollment._id));
     const data = { student: full.student?.name, course: full.course?.title, instructor: full.instructor?.name };
     if (becamePaid) await notify(enrollment.student, 'paymentApproved', data, '/dashboard/courses');
+    if (becameRejected) await notify(enrollment.student, 'paymentRejected', data, '/dashboard/courses');
     if (newInstructor) {
         await notify(enrollment.student, 'instructorAssigned', data, '/dashboard/courses');
         await notify(newInstructor, 'newStudent', data, '/instructor?tab=students');
@@ -623,7 +630,7 @@ router.get('/students', async (req, res) => {
                     _id: '$student',
                     courses: { $sum: 1 },
                     paid: { $sum: { $cond: [{ $eq: ['$paymentStatus', 'Paid'] }, 1, 0] } },
-                    pending: { $sum: { $cond: [{ $eq: ['$paymentStatus', 'Pending'] }, 1, 0] } },
+                    pending: { $sum: { $cond: [{ $in: ['$paymentStatus', ['Pending', 'Awaiting Verification']] }, 1, 0] } },
                     whatsapp: { $last: '$whatsapp' },
                 },
             },
@@ -724,6 +731,64 @@ router.put('/consultations/:id', async (req, res) => {
 router.delete('/consultations/:id', async (req, res) => {
     const item = await Consultation.findByIdAndDelete(req.params.id);
     if (!item) return res.status(404).json({ success: false, message: 'Request not found.' });
+    res.json({ success: true });
+});
+
+// ---------------------------------------------------------------------------
+// Markets: price, currency, payment methods and bank details per country
+// ---------------------------------------------------------------------------
+
+router.get('/markets', async (req, res) => {
+    await ensureMarkets();
+    const markets = await Market.find().lean();
+    // "Other countries" first, then alphabetical by name.
+    markets.sort((a, b) => (a.code === 'DEFAULT') - (b.code === 'DEFAULT') || a.name.localeCompare(b.name));
+    res.json(markets);
+});
+
+const METHOD_TEXT = ['label', 'labelAr', 'account', 'holder', 'bankName', 'accountNumber', 'iban', 'swift', 'receivingCurrency', 'instructions', 'instructionsAr'];
+
+// Create or update a market. The code is a 2-letter country code or DEFAULT (every other country).
+router.put('/markets/:code', async (req, res) => {
+    const code = String(req.params.code || '').toUpperCase();
+    if (!/^([A-Z]{2}|DEFAULT)$/.test(code)) return res.status(400).json({ success: false, message: 'Invalid country code.' });
+    const body = req.body || {};
+
+    const currency = String(body.currency || '').trim().toUpperCase();
+    if (!/^[A-Z]{3}$/.test(currency)) return res.status(400).json({ success: false, message: 'Currency must be a 3-letter code such as EGP, SAR or USD.' });
+    const price = parsePrice(body.price);
+    if (price === null || price > 10000000) return res.status(400).json({ success: false, message: 'Please enter a valid price.' });
+    if (!Array.isArray(body.methods) || body.methods.length > 12) return res.status(400).json({ success: false, message: 'Invalid payment methods.' });
+
+    const methods = [];
+    for (const m of body.methods) {
+        const key = cleanText(m?.key, 40);
+        if (!key) return res.status(400).json({ success: false, message: 'Every payment method needs a name.' });
+        if (methods.some((x) => x.key === key)) return res.status(400).json({ success: false, message: `Payment method "${key}" is listed twice.` });
+        const type = METHOD_TYPES.includes(m.type) ? m.type : 'bank';
+        const clean = { key, type, enabled: m.enabled === true, showFeesNote: m.showFeesNote === true };
+        for (const f of METHOD_TEXT) clean[f] = cleanText(m[f], f.startsWith('instructions') ? 1000 : 120);
+        if (clean.enabled && type === 'wallet' && !clean.account && !['Vodafone Cash', 'InstaPay'].includes(key)) {
+            return res.status(400).json({ success: false, message: `"${key}" needs an account number before it can be turned on.` });
+        }
+        if (clean.enabled && type === 'bank' && !(clean.holder && (clean.iban || clean.accountNumber))) {
+            return res.status(400).json({ success: false, message: `"${key}" needs the account holder and an IBAN or account number before it can be turned on.` });
+        }
+        methods.push(clean);
+    }
+
+    const market = await Market.findOneAndUpdate(
+        { code },
+        { $set: { code, name: cleanText(body.name, 80) || code, currency, price, methods, updatedAt: new Date() } },
+        { upsert: true, returnDocument: 'after', runValidators: true }
+    ).lean();
+    res.json(market);
+});
+
+router.delete('/markets/:code', async (req, res) => {
+    const code = String(req.params.code || '').toUpperCase();
+    if (code === 'DEFAULT') return res.status(400).json({ success: false, message: 'The "Other countries" market cannot be deleted.' });
+    await Market.deleteOne({ code });
     res.json({ success: true });
 });
 
