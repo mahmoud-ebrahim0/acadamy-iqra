@@ -5318,3 +5318,35 @@ h1, h2, h3, h4, h5, h6, .section-title {
 /* Keep dashboard pages inside the screen on phones (wide tables scroll inside their own box). */
 .admin-content { min-width: 0; }
 .ov-page, .ov-page > *, .ov-table-card { min-width: 0; max-width: 100%; }
+
+/* ---- Inbox (student <-> teacher messages) ---- */
+.inbox { display: grid; grid-template-columns: 320px 1fr; height: calc(100vh - 220px); min-height: 460px; background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; overflow: hidden; }
+.inbox-list { border-inline-end: 1px solid #e5e7eb; overflow-y: auto; padding: 0.75rem; display: flex; flex-direction: column; gap: 0.35rem; }
+.inbox-search { padding: 0.6rem 0.8rem; border: 1px solid #d1d5db; border-radius: 10px; font: inherit; margin-bottom: 0.4rem; }
+.inbox-contact { display: flex; align-items: center; gap: 0.7rem; padding: 0.65rem; border: 0; background: transparent; border-radius: 10px; cursor: pointer; text-align: start; font: inherit; }
+.inbox-contact:hover, .inbox-contact.active { background: #f3ece8; }
+.inbox-avatar { flex: none; width: 40px; height: 40px; border-radius: 50%; background: #7a1f2b; color: #fff; display: grid; place-items: center; font-weight: 800; }
+.inbox-contact-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.inbox-contact-text small, .inbox-thread-head small { color: #6b7280; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.inbox-badge { background: #7a1f2b; color: #fff; border-radius: 999px; font-size: 0.75rem; font-weight: 700; padding: 0.1rem 0.5rem; }
+.inbox-thread { display: flex; flex-direction: column; min-width: 0; }
+.inbox-thread-head { display: flex; align-items: center; gap: 0.7rem; padding: 0.8rem 1rem; border-bottom: 1px solid #e5e7eb; }
+.inbox-thread-head div { display: flex; flex-direction: column; min-width: 0; }
+.inbox-back { display: none; border: 0; background: none; font-size: 1.3rem; cursor: pointer; }
+.inbox-messages { flex: 1; overflow-y: auto; padding: 1rem; display: flex; flex-direction: column; gap: 0.5rem; background: #faf7f5; }
+.inbox-msg { max-width: 72%; padding: 0.55rem 0.8rem; border-radius: 14px; overflow-wrap: anywhere; }
+.inbox-msg p { margin: 0; white-space: pre-wrap; }
+.inbox-msg small { display: block; font-size: 0.7rem; opacity: 0.65; margin-top: 0.2rem; }
+.inbox-msg.mine { align-self: flex-end; background: #7a1f2b; color: #fff; border-end-end-radius: 4px; }
+.inbox-msg.theirs { align-self: flex-start; background: #fff; border: 1px solid #e5e7eb; border-end-start-radius: 4px; }
+.inbox-compose { display: flex; gap: 0.5rem; padding: 0.75rem; border-top: 1px solid #e5e7eb; }
+.inbox-compose input { flex: 1; padding: 0.7rem 0.9rem; border: 1px solid #d1d5db; border-radius: 10px; font: inherit; }
+.inbox-compose button { padding: 0 1.2rem; border: 0; border-radius: 10px; background: #7a1f2b; color: #fff; font-weight: 700; cursor: pointer; font: inherit; }
+.inbox-compose button:disabled { opacity: 0.5; cursor: default; }
+.inbox-empty { flex: 1; display: grid; place-content: center; text-align: center; color: #6b7280; }
+.inbox-muted { color: #6b7280; padding: 0.5rem; }
+@media (max-width: 760px) {
+  .inbox { grid-template-columns: 1fr; height: calc(100vh - 160px); }
+  .inbox-hide-mobile { display: none; }
+  .inbox-back { display: block; }
+}

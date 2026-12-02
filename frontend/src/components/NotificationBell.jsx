@@ -9,7 +9,7 @@ const PANEL_WIDTH = 360;
 
 const ICONS = {
   newConsultation: '💬', newEnrollment: '🧾', newPayoutRequest: '💸',
-  paymentApproved: '✅', instructorAssigned: '👨‍🏫', scheduleUpdated: '📅', newReport: '📝',
+  paymentApproved: '✅', instructorAssigned: '👨‍🏫', scheduleUpdated: '📅', newReport: '📝', newMessage: '✉️',
   newStudent: '🎓', payoutPaid: '💰', payoutRejected: '⛔',
 };
 

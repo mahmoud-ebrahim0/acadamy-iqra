@@ -11,6 +11,7 @@ import StudentAttendance from './pages/student/StudentAttendance';
 import StudentReports from './pages/student/StudentReports';
 import BrowseCourses from './pages/student/BrowseCourses';
 import StudentProfilePage from './pages/student/StudentProfilePage';
+import Inbox from './components/Inbox';
 import StudentRedirect from './components/StudentRedirect';
 import RadioPage from './pages/client/RadioPage';
 import LiveHaramainPage from './pages/client/LiveHaramainPage';
@@ -82,6 +83,7 @@ function App() {
             <Route path="courses" element={<MyCourses />} />
             <Route path="attendance" element={<StudentAttendance />} />
             <Route path="reports" element={<StudentReports />} />
+            <Route path="inbox" element={<Inbox />} />
             <Route path="browse" element={<BrowseCourses />} />
             <Route path="profile" element={<StudentProfilePage />} />
             <Route path="*" element={<Navigate to="/dashboard" replace />} />

@@ -6,7 +6,7 @@ export const NOTIFICATION_TYPES = [
     // Admin
     'newConsultation', 'newEnrollment', 'newPayoutRequest',
     // Student
-    'paymentApproved', 'instructorAssigned', 'scheduleUpdated', 'newReport',
+    'paymentApproved', 'instructorAssigned', 'scheduleUpdated', 'newReport', 'newMessage',
     // Instructor
     'newStudent', 'payoutPaid', 'payoutRejected',
 ];
