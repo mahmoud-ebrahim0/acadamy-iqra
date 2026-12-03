@@ -39,7 +39,7 @@ test('setup', async () => {
     adminToken = (await (await fetch(base + '/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'admin@t.test', password: 'password123' }) })).json()).token;
     course = await Course.create({ title: 'Course', description: 'd', price: '99', level: 'Beginner' });
     const bank = { key: 'Bank Transfer', type: 'bank', enabled: true, holder: 'PLACEHOLDER', bankName: 'PLACEHOLDER', iban: 'PLACEHOLDER', swift: 'PLACEHOLDER', receivingCurrency: 'SAR' };
-    const m = await fetch(base + '/api/admin/markets/SA', { method: 'PUT', headers: { 'Content-Type': 'application/json', ...auth(adminToken) }, body: JSON.stringify({ name: 'Saudi Arabia', currency: 'SAR', price: 170, methods: [bank] }) });
+    const m = await fetch(base + '/api/admin/markets/SA', { method: 'PUT', headers: { 'Content-Type': 'application/json', ...auth(adminToken) }, body: JSON.stringify({ name: 'Saudi Arabia', currency: 'SAR', rate: 3.75, methods: [bank] }) });
     assert.equal(m.status, 200);
 });
 
