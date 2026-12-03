@@ -3,6 +3,7 @@ import { API_URL, fetchWithAuth, readJson } from '../utils/api';
 import { useLang } from '../i18n/lang';
 import { formatMoney } from '../utils/money';
 import PaymentDetails from './PaymentDetails';
+import ReceiptLink from './ReceiptLink';
 
 /** Payment state of one order for the student, with transfer details and receipt upload while unpaid. */
 const StudentPaymentPanel = ({ enrollment, onChanged }) => {
@@ -56,6 +57,7 @@ const StudentPaymentPanel = ({ enrollment, onChanged }) => {
       </div>
       {status === 'Rejected' && enrollment.paymentNote && <p className="pay-fees">{t('pay.note')}: {enrollment.paymentNote}</p>}
       {method && (status === 'Pending' || status === 'Rejected') && <PaymentDetails method={method} />}
+      {enrollment.hasReceipt && <p className="pay-fees"><ReceiptLink url={`/api/receipts/${enrollment._id}`} label={t('pay.viewReceipt')} /></p>}
       {canUpload && (
         <div>
           <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files[0] || null)} />

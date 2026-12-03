@@ -1,3 +1,4 @@
+import Receipt from '../models/Receipt.js';
 import express from 'express';
 import mongoose from 'mongoose';
 import Course from '../models/Course.js';
@@ -604,6 +605,7 @@ router.delete('/enrollments/:id', async (req, res) => {
     if (!deleted) return res.status(404).json({ success: false, message: 'Enrollment not found.' });
     await Attendance.deleteMany({ enrollment: deleted._id });
     await ClassReport.deleteMany({ enrollment: deleted._id });
+    await Receipt.deleteOne({ enrollment: deleted._id });
     res.json({ success: true, message: 'Enrollment deleted successfully.' });
 });
 
