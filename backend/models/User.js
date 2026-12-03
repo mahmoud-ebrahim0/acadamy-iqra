@@ -13,6 +13,8 @@ const userSchema = new mongoose.Schema({
     active: { type: Boolean, default: true },
     // Login tokens issued before this moment are rejected (set when the password changes).
     passwordChangedAt: { type: Date },
+    // Last authenticated request; used to tell "on the site now" from "away" for chat emails.
+    lastSeenAt: { type: Date },
     // Forgot-password flow: only a hash of the emailed token is stored.
     resetPasswordTokenHash: { type: String, select: false },
     resetPasswordExpires: { type: Date, select: false },

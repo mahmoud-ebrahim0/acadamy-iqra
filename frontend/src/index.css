@@ -5343,6 +5343,16 @@ h1, h2, h3, h4, h5, h6, .section-title {
 .inbox-compose input { flex: 1; padding: 0.7rem 0.9rem; border: 1px solid #d1d5db; border-radius: 10px; font: inherit; }
 .inbox-compose button { padding: 0 1.2rem; border: 0; border-radius: 10px; background: #7a1f2b; color: #fff; font-weight: 700; cursor: pointer; font: inherit; }
 .inbox-compose button:disabled { opacity: 0.5; cursor: default; }
+.inbox-compose .inbox-tool { padding: 0 0.7rem; background: transparent; color: #7a1f2b; font-size: 1.15rem; }
+.inbox-compose .inbox-tool.recording { color: #dc2626; animation: inbox-rec-pulse 1s infinite; }
+@keyframes inbox-rec-pulse { 50% { opacity: 0.4; } }
+.inbox-picked { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.45rem 0.9rem; border-top: 1px solid #e5e7eb; background: #faf7f5; font-size: 0.9rem; }
+.inbox-picked small { color: #6b7280; }
+.inbox-picked button { border: 0; background: none; cursor: pointer; color: #6b7280; font-size: 0.95rem; }
+.inbox-attach-img { max-width: 240px; max-height: 240px; border-radius: 10px; display: block; }
+.inbox-attach-audio { max-width: 240px; height: 36px; display: block; }
+.inbox-attach-file { color: inherit; font-weight: 600; }
+.inbox-msg.mine .inbox-attach-file { color: #fff; }
 .inbox-empty { flex: 1; display: grid; place-content: center; text-align: center; color: #6b7280; }
 .inbox-muted { color: #6b7280; padding: 0.5rem; }
 @media (max-width: 760px) {

@@ -6,7 +6,7 @@ import { countryOptions, countryName } from '../../utils/countries';
 
 const emptyMethod = () => ({ key: '', type: 'bank', enabled: false, showFeesNote: false, label: '', labelAr: '', account: '', holder: '', bankName: '', accountNumber: '', iban: '', swift: '', receivingCurrency: '', instructions: '', instructionsAr: '' });
 
-/** Admin: price, currency, payment methods and bank details for each country (and "Other countries"). */
+/** Admin: conversion rate, currency, payment methods and bank details for each country (and "Other countries"). */
 const ManageMarkets = () => {
   const { t, lang } = useAdminLang();
   const [markets, setMarkets] = useState(null);
@@ -41,7 +41,7 @@ const ManageMarkets = () => {
     setSaving(true);
     setMessage({ type: '', text: '' });
     try {
-      const res = await fetchWithAuth(`/api/admin/markets/${draft.code}`, { method: 'PUT', body: JSON.stringify({ ...draft, price: String(draft.price) }) });
+      const res = await fetchWithAuth(`/api/admin/markets/${draft.code}`, { method: 'PUT', body: JSON.stringify({ ...draft, rate: String(draft.rate) }) });
       const data = await readJson(res);
       if (!res.ok) { setMessage({ type: 'error', text: t.server(data.message) || t('markets.saveError') }); return; }
       await load(draft.code);
@@ -62,7 +62,7 @@ const ManageMarkets = () => {
   const addCountry = () => {
     const code = newCode.toUpperCase();
     if (!code || markets.some((m) => m.code === code)) { if (code) pick(code); return; }
-    const created = { code, name: countryName(code, 'en'), currency: 'USD', price: 45, methods: [] };
+    const created = { code, name: countryName(code, 'en'), currency: 'USD', rate: 1, methods: [] };
     setMarkets((list) => [...list, created]);
     setActive(code);
     setDraft(created);
@@ -109,8 +109,9 @@ const ManageMarkets = () => {
               <input id="mk-currency" dir="ltr" className="form-control" maxLength={3} value={draft.currency} onChange={(e) => setField('currency', e.target.value.toUpperCase())} required />
             </div>
             <div className="acc-field">
-              <label htmlFor="mk-price">{t('markets.price')}</label>
-              <input id="mk-price" dir="ltr" type="number" min="0" step="0.01" className="form-control" value={draft.price} onChange={(e) => setField('price', e.target.value)} required />
+              <label htmlFor="mk-rate">{t('markets.rate')}</label>
+              <input id="mk-rate" dir="ltr" type="number" min="0" step="0.0001" className="form-control" value={draft.rate ?? 1} onChange={(e) => setField('rate', e.target.value)} required />
+              <small className="acc-hint">{t('markets.rateHelp')}</small>
             </div>
           </div>
         </section>
