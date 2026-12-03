@@ -1,6 +1,7 @@
 import multer from 'multer';
 
-const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
+// Vercel serverless rejects requests over ~4.5 MB with a bare 413 before our code runs, so the app limit must stay below it.
+const MAX_FILE_SIZE = 4 * 1024 * 1024; // 4 MB
 
 /** Chat attachments are kept in memory for the request, then stored privately in the database. */
 export const messageFileUpload = multer({

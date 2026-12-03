@@ -103,6 +103,11 @@ const Checkout = () => {
       setError(t('checkout.noMethods'));
       return;
     }
+    // Vercel rejects requests over ~4.5 MB before they reach the server; keep receipts under the app's 4 MB limit.
+    if (needsPayment && screenshot && screenshot.size > 4 * 1024 * 1024) {
+      setError(t('file.tooBig'));
+      return;
+    }
 
     setLoading(true);
     setError('');
@@ -136,6 +141,8 @@ const Checkout = () => {
           return;
         }
         navigate('/dashboard/courses', { replace: true });
+      } else if (res.status === 413) {
+        setError(t('file.tooBig'));
       } else {
         setError(t.server(data.message) || t('checkout.failed'));
       }

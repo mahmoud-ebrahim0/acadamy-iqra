@@ -1,7 +1,8 @@
 import multer from 'multer';
 import Receipt from '../models/Receipt.js';
 
-const MAX_RECEIPT_SIZE = 5 * 1024 * 1024; // 5 MB
+// Vercel serverless rejects requests over ~4.5 MB with a bare 413 before our code runs, so the app limit must stay below it.
+const MAX_RECEIPT_SIZE = 4 * 1024 * 1024; // 4 MB
 export const RECEIPT_URL_PREFIX = '/api/receipts/';
 
 /** Receipts are kept in memory for the request, then stored privately in the database (never on a public URL). */

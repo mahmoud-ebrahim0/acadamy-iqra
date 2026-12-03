@@ -65,7 +65,7 @@ app.use((req, res) => {
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
     if (err instanceof multer.MulterError) {
-        const message = err.code === 'LIMIT_FILE_SIZE' ? 'The image is too large (max 5 MB).' : 'Invalid file upload.';
+        const message = err.code === 'LIMIT_FILE_SIZE' ? 'The image is too large (max 4 MB).' : 'Invalid file upload.';
         return res.status(400).json({ success: false, message });
     }
     if (err.type === 'entity.parse.failed') {

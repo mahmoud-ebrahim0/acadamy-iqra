@@ -6,7 +6,7 @@ import MessageFile from '../models/MessageFile.js';
 import User from '../models/User.js';
 import { protect, authorize } from '../middleware/authMiddleware.js';
 import { notify } from '../utils/notify.js';
-import { messageFileUpload, detectFileType } from '../utils/messageFiles.js';
+import { messageFileUpload, detectFileType, MESSAGE_FILE_MAX } from '../utils/messageFiles.js';
 import { cleanText, validateIdParam } from '../utils/validation.js';
 
 // Inbox: private messages between a student and their teachers.
@@ -112,7 +112,7 @@ router.get('/thread/:otherId', async (req, res) => {
 // Accepts text, an attachment, or both. JSON bodies pass the multer step untouched.
 const uploadFile = (req, res, next) => messageFileUpload.single('file')(req, res, (err) => {
     if (!err) return next();
-    const message = err.code === 'LIMIT_FILE_SIZE' ? 'The file is too large (10 MB maximum).' : 'Could not read the file.';
+    const message = err.code === 'LIMIT_FILE_SIZE' ? `The file is too large (${Math.round(MESSAGE_FILE_MAX / 1024 / 1024)} MB maximum).` : 'Could not read the file.';
     return res.status(400).json({ success: false, message });
 });
 

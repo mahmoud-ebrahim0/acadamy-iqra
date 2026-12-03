@@ -4,7 +4,7 @@ import { fetchWithAuth, readJson } from '../utils/api';
 import { useLang } from '../i18n/lang';
 
 const POLL_MS = 10 * 1000;
-const MAX_FILE_MB = 10;
+const MAX_FILE_MB = 4; // Matches the server limit, which sits under Vercel's ~4.5 MB request cap.
 
 const formatTime = (date, lang) => new Date(date).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en', { hour: 'numeric', minute: '2-digit', day: 'numeric', month: 'short' });
 const formatSize = (size) => (size >= 1024 * 1024 ? `${(size / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(size / 1024))} KB`);
@@ -133,6 +133,9 @@ const Inbox = () => {
         setFile(null);
         if (fileInputRef.current) fileInputRef.current.value = '';
         loadList();
+      } else if (res.status === 413) {
+        // Vercel rejects oversized requests before they reach the server; show the size message instead of a generic error.
+        setError(t('inbox.tooBig', { max: MAX_FILE_MB }));
       } else {
         setError(t.server(body.message) || t('inbox.sendError'));
       }

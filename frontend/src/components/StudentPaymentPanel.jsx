@@ -27,6 +27,8 @@ const StudentPaymentPanel = ({ enrollment, onChanged }) => {
 
   const upload = async () => {
     if (!file) { setMsg({ type: 'error', text: t('pay.chooseFile') }); return; }
+    // Vercel rejects requests over ~4.5 MB before they reach the server; keep receipts under the app's 4 MB limit.
+    if (file.size > 4 * 1024 * 1024) { setMsg({ type: 'error', text: t('file.tooBig') }); return; }
     setBusy(true);
     setMsg({ type: '', text: '' });
     try {
@@ -34,7 +36,7 @@ const StudentPaymentPanel = ({ enrollment, onChanged }) => {
       body.append('screenshot', file);
       const res = await fetchWithAuth(`/api/student/enrollments/${enrollment._id}/receipt`, { method: 'POST', body });
       const data = await readJson(res);
-      if (!res.ok) { setMsg({ type: 'error', text: t.server(data.message) || t('pay.error') }); return; }
+      if (!res.ok) { setMsg({ type: 'error', text: res.status === 413 ? t('file.tooBig') : (t.server(data.message) || t('pay.error')) }); return; }
       setFile(null);
       setMsg({ type: 'success', text: t('pay.uploaded') });
       onChanged?.();
