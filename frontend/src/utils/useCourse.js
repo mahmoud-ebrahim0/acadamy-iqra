@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useParams } from 'react-router-dom';
 import { API_URL } from './api';
+import { formatMoney } from './money';
 
 /**
  * Returns the course for the current /course/:courseId or /checkout/:courseId page.
@@ -37,3 +38,13 @@ export const useCourse = () => {
 };
 
 export const formatPrice = (price, freeLabel = 'Free') => (Number(price) > 0 ? `$${price}` : freeLabel);
+
+/**
+ * The price to show on a course card: the server-computed price in the visitor's currency
+ * (`pricing`) when present, otherwise the USD list price. Free courses show the free label.
+ */
+export const coursePriceLabel = (course, freeLabel = 'Free', lang = 'en') => {
+  if (!(Number(course?.price) > 0)) return freeLabel;
+  if (course?.pricing && Number(course.pricing.amount) > 0) return formatMoney(course.pricing.amount, course.pricing.currency, lang);
+  return formatPrice(course.price, freeLabel);
+};

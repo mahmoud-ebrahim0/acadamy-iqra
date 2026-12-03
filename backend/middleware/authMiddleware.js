@@ -7,12 +7,21 @@ const readBearerToken = (req) => {
     return scheme === 'Bearer' && token ? token : null;
 };
 
+// Records activity at most once a minute, without slowing the request down.
+const touchLastSeen = (user) => {
+    const now = Date.now();
+    if (user.lastSeenAt && now - new Date(user.lastSeenAt).getTime() < 60 * 1000) return;
+    user.lastSeenAt = new Date(now);
+    User.updateOne({ _id: user._id }, { lastSeenAt: user.lastSeenAt }).exec().catch(() => {});
+};
+
 const loadUserFromToken = async (token) => {
     try {
         const decoded = jwt.verify(token, JWT_SECRET);
         const user = await User.findById(decoded.id);
         // Tokens from before a password change are no longer valid.
         if (!user || user.active === false || user.tokenIssuedBeforePasswordChange(decoded.iat)) return null;
+        touchLastSeen(user);
         return user;
     } catch {
         return null;

@@ -15,12 +15,23 @@ const AuthPage = () => {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(searchParams.get('expired') ? t('auth.expired') : '');
+  const [wrongPassword, setWrongPassword] = useState(false);
   const navigate = useNavigate();
+
+  // Same rule as the server, so a malformed email is caught before the request.
+  const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
   const handleAuth = async (e) => {
     e.preventDefault();
     setLoading(true);
     setError('');
+    setWrongPassword(false);
+
+    if (!EMAIL_RE.test(email.trim())) {
+      setError(t('auth.invalidEmail'));
+      setLoading(false);
+      return;
+    }
 
     try {
       // One login endpoint for everyone – the server tells us the role.
@@ -42,6 +53,7 @@ const AuthPage = () => {
         navigate(redirect || home, { replace: true });
       } else {
         setError(t.server(data.message) || t('auth.failed'));
+        setWrongPassword(data.message === 'Incorrect password. Please try again or reset your password.');
       }
     } catch {
       setError(t('auth.connection'));
@@ -53,6 +65,7 @@ const AuthPage = () => {
   const toggleAuthMode = () => {
     setIsLogin(!isLogin);
     setError('');
+    setWrongPassword(false);
   };
 
   return (
@@ -73,6 +86,11 @@ const AuthPage = () => {
         {error && (
           <div style={{ background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.3)', color: '#b91c1c', padding: '1rem', borderRadius: '0.8rem', marginBottom: '1.5rem', textAlign: 'center' }}>
             {error}
+            {wrongPassword && (
+              <Link to="/forgot-password" style={{ display: 'block', marginTop: '0.5rem', color: '#b91c1c', fontWeight: 700 }}>
+                {t('auth.forgot')}
+              </Link>
+            )}
           </div>
         )}
 

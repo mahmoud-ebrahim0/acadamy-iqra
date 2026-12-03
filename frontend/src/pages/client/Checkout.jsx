@@ -25,10 +25,16 @@ const Checkout = () => {
   const [optionsError, setOptionsError] = useState(false);
   const countries = useMemo(() => countryOptions(lang), [lang]);
 
+  const courseId = course?._id;
   useEffect(() => {
     let cancelled = false;
     setOptionsError(false);
-    fetch(`${API_URL}/api/client/checkout-options${country ? `?country=${country}` : ''}`)
+    // courseId lets the server answer with this course's converted price, so the page
+    // shows exactly what would be charged.
+    const params = new URLSearchParams();
+    if (country) params.set('country', country);
+    if (courseId) params.set('courseId', courseId);
+    fetch(`${API_URL}/api/client/checkout-options${params.size ? `?${params}` : ''}`)
       .then(async (res) => {
         const data = await readJson(res);
         if (cancelled) return;
@@ -39,7 +45,7 @@ const Checkout = () => {
       })
       .catch(() => !cancelled && setOptionsError(true));
     return () => { cancelled = true; };
-  }, [country]);
+  }, [country, courseId]);
 
   // A logged-in student enrolls with their existing account (no need to retype details).
   const token = getToken();
@@ -97,6 +103,11 @@ const Checkout = () => {
       setError(t('checkout.noMethods'));
       return;
     }
+    // Vercel rejects requests over ~4.5 MB before they reach the server; keep receipts under the app's 4 MB limit.
+    if (needsPayment && screenshot && screenshot.size > 4 * 1024 * 1024) {
+      setError(t('file.tooBig'));
+      return;
+    }
 
     setLoading(true);
     setError('');
@@ -130,6 +141,8 @@ const Checkout = () => {
           return;
         }
         navigate('/dashboard/courses', { replace: true });
+      } else if (res.status === 413) {
+        setError(t('file.tooBig'));
       } else {
         setError(t.server(data.message) || t('checkout.failed'));
       }

@@ -5,7 +5,7 @@ import Attendance from '../models/Attendance.js';
 import mongoose from 'mongoose';
 import { validateIdParam } from '../utils/validation.js';
 import { protect, authorize } from '../middleware/authMiddleware.js';
-import { upload, fileUrl, discardUpload } from '../config/cloudinary.js';
+import { receiptUpload, saveReceipt } from '../utils/receipts.js';
 import { notifyAdmins } from '../utils/notify.js';
 import { checkoutLimiter } from '../middleware/rateLimit.js';
 
@@ -19,15 +19,17 @@ const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 // Upload (or replace) the transfer receipt of an unpaid bank / wallet order.
 // This only moves the order to "Awaiting Verification". The course is NOT activated until an admin confirms the money arrived.
-router.post('/enrollments/:enrollmentId/receipt', checkoutLimiter, upload.single('screenshot'), async (req, res) => {
-    const fail = (status, message) => { discardUpload(req.file); return res.status(status).json({ success: false, message }); };
+router.post('/enrollments/:enrollmentId/receipt', checkoutLimiter, receiptUpload.single('screenshot'), async (req, res) => {
+    const fail = (status, message) => res.status(status).json({ success: false, message });
     if (!req.file) return fail(400, 'Please choose the receipt image.');
     const enrollment = await Enrollment.findOne({ _id: req.params.enrollmentId, student: req.user._id }).populate('course', 'title');
     if (!enrollment) return fail(404, 'Order not found.');
     if (!['Pending', 'Rejected', 'Awaiting Verification'].includes(enrollment.paymentStatus)) {
         return fail(409, 'This order does not need a receipt.');
     }
-    enrollment.receiptUrl = fileUrl(req, req.file);
+    const privatePath = await saveReceipt({ enrollmentId: enrollment._id, studentId: req.user._id, file: req.file });
+    if (!privatePath) return fail(400, 'The receipt must be a real JPG, PNG or WEBP image.');
+    enrollment.receiptUrl = privatePath;
     enrollment.paymentStatus = 'Awaiting Verification';
     enrollment.paymentNote = '';
     await enrollment.save();
@@ -38,7 +40,7 @@ router.post('/enrollments/:enrollmentId/receipt', checkoutLimiter, upload.single
 // The student is always taken from the token – never from the query string.
 router.get('/dashboard', async (req, res) => {
     const enrollments = await Enrollment.find({ student: req.user._id })
-        .select('-stripeSessionId -receiptUrl')
+        .select('-stripeSessionId')
         .populate('course')
         .populate('instructor', 'name rank')
         .sort({ enrolledAt: -1 });
@@ -64,7 +66,11 @@ router.get('/dashboard', async (req, res) => {
     ]);
     const attendance = Object.fromEntries(attendanceRows.map(({ _id, ...rest }) => [String(_id), rest]));
 
-    res.json({ enrollments, reports, attendance });
+    const withReceiptFlag = enrollments.map((e) => {
+        const { receiptUrl, ...rest } = e.toObject();
+        return { ...rest, hasReceipt: Boolean(receiptUrl) };
+    });
+    res.json({ enrollments: withReceiptFlag, reports, attendance });
 });
 
 // The student's own attendance for one course and month (?month=YYYY-MM). Read-only.

@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { API_URL } from '../../utils/api';
+import { coursePriceLabel } from '../../utils/useCourse';
 import { useLang } from '../../i18n/lang';
 
 /** Student portal: the academy's courses – ones the student can join first, then the ones they're in. */
 const BrowseCourses = () => {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const { enrollments } = useOutletContext();
   const [courses, setCourses] = useState(null);
 
@@ -17,7 +18,7 @@ const BrowseCourses = () => {
   }, []);
 
   const enrolledIds = new Set(enrollments.map(e => e.course?._id).filter(Boolean));
-  const price = (p) => (Number(p) > 0 ? `$${p}` : t('courses.free'));
+  const price = (course) => coursePriceLabel(course, t('courses.free'), lang);
   const available = (courses || []).filter(c => !enrolledIds.has(c._id));
   const joined = (courses || []).filter(c => enrolledIds.has(c._id));
 
@@ -35,7 +36,7 @@ const BrowseCourses = () => {
       <div className="browse-footer">
         <div className="browse-price">
           <span>{t('portal.price')}</span>
-          <strong>{price(course.price)}</strong>
+          <strong>{price(course)}</strong>
         </div>
         {enrolled ? (
           <Link to="/dashboard/courses" className="sched-btn sched-btn-ghost">{t('portal.goToCourse')}</Link>

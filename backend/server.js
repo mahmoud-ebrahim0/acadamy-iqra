@@ -10,6 +10,7 @@ import studentRoutes from './routes/studentRoutes.js';
 import instructorRoutes from './routes/instructorRoutes.js';
 import accountRoutes from './routes/accountRoutes.js';
 import messageRoutes from './routes/messageRoutes.js';
+import receiptRoutes from './routes/receiptRoutes.js';
 import { stripeWebhook } from './routes/stripeWebhook.js';
 import { uploadDir } from './config/cloudinary.js';
 
@@ -54,6 +55,7 @@ app.use('/api/student', studentRoutes);
 app.use('/api/instructor', instructorRoutes);
 app.use('/api/account', accountRoutes);
 app.use('/api/messages', messageRoutes);
+app.use('/api/receipts', receiptRoutes);
 
 app.use((req, res) => {
     res.status(404).json({ success: false, message: 'Not found.' });
@@ -63,7 +65,7 @@ app.use((req, res) => {
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
     if (err instanceof multer.MulterError) {
-        const message = err.code === 'LIMIT_FILE_SIZE' ? 'The image is too large (max 5 MB).' : 'Invalid file upload.';
+        const message = err.code === 'LIMIT_FILE_SIZE' ? 'The image is too large (max 4 MB).' : 'Invalid file upload.';
         return res.status(400).json({ success: false, message });
     }
     if (err.type === 'entity.parse.failed') {

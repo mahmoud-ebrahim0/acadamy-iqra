@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { fetchWithAuth, readJson } from '../../utils/api';
+import ReceiptLink from '../../components/ReceiptLink';
 import { useAdminLang } from '../../i18n/lang';
 import { formatSchedule, hasSchedule } from '../../utils/schedule';
 
@@ -274,7 +275,7 @@ const DashboardOverview = () => {
                         <div className="ov-sub">
                           {enr.paymentMethod && (t(`method.${enr.paymentMethod}`) === `method.${enr.paymentMethod}` ? enr.paymentMethod : t(`method.${enr.paymentMethod}`))}
                           {enr.amount != null && enr.currency && <> · <bdi>{enr.amount} {enr.currency}</bdi>{enr.country && <> · {enr.country}</>}</>}
-                          {enr.receiptUrl && <> · <a href={enr.receiptUrl} target="_blank" rel="noopener noreferrer">🧾 {t('overview.viewReceipt')}</a></>}
+                          {enr.receiptUrl && <> · <ReceiptLink url={enr.receiptUrl} label={t('overview.viewReceipt')} /></>}
                         </div>
                       </td>
                       <td>
@@ -353,7 +354,7 @@ const DashboardOverview = () => {
               )}
 
               {editingEnr.receiptUrl && (
-                <a href={editingEnr.receiptUrl} target="_blank" rel="noopener noreferrer" className="ov-receipt-link">🧾 {t('overview.viewReceipt')}</a>
+                <ReceiptLink url={editingEnr.receiptUrl} label={t('overview.viewReceipt')} className="ov-receipt-link" />
               )}
 
               {updateError && <p className="sched-error">{updateError}</p>}

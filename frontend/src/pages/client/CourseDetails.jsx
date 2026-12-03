@@ -1,7 +1,7 @@
 import { useNavigate, Link } from 'react-router-dom';
 import Navbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
-import { useCourse, formatPrice } from '../../utils/useCourse';
+import { useCourse, coursePriceLabel } from '../../utils/useCourse';
 import { useLang } from '../../i18n/lang';
 
 export const CourseStatusMessage = ({ status }) => {
@@ -25,7 +25,7 @@ export const CourseStatusMessage = ({ status }) => {
 const CourseDetails = () => {
   const navigate = useNavigate();
   const { course, status } = useCourse();
-  const { t } = useLang();
+  const { t, lang } = useLang();
 
   if (!course) {
     return (
@@ -70,7 +70,7 @@ const CourseDetails = () => {
             <span><i style={{ color: 'var(--accent-color)' }}>{t('details.level')}</i> {course.level}</span>
             <span>|</span>
             <span style={{ fontWeight: 'bold', color: 'var(--accent-color)' }}>
-              {formatPrice(course.price, t('courses.free'))}
+              {coursePriceLabel(course, t('courses.free'), lang)}
             </span>
           </div>
         </div>
@@ -118,7 +118,7 @@ const CourseDetails = () => {
             </p>
             <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '2rem' }}>
               <span style={{ fontSize: '2.5rem', fontWeight: 'bold', color: 'var(--primary-color)' }}>
-                {formatPrice(course.price, t('courses.free'))}
+                {coursePriceLabel(course, t('courses.free'), lang)}
               </span>
             </div>
             <button 

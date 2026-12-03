@@ -9,8 +9,10 @@ import { isProduction } from '../config/env.js';
 import Instructor from '../models/Instructor.js';
 import User from '../models/User.js';
 import Enrollment, { STUDENT_LEVELS } from '../models/Enrollment.js';
-import { detectCountry, normalizeCountry, findMarket, publicMarket, methodIsUsable } from '../utils/markets.js';
+import { detectCountry, normalizeCountry, findMarket, publicMarket, methodIsUsable, coursePrice } from '../utils/markets.js';
 import { upload, fileUrl, discardUpload } from '../config/cloudinary.js';
+import { receiptUpload, saveReceipt } from '../utils/receipts.js';
+import Receipt from '../models/Receipt.js';
 import { stripe } from '../config/stripe.js';
 import { FRONTEND_URL } from '../config/env.js';
 import { optionalAuth } from '../middleware/authMiddleware.js';
@@ -43,15 +45,28 @@ const PASSWORD_RULE = `Password must be at least ${PASSWORD_MIN_LENGTH} characte
 // Only courses the admin has not hidden. (`$ne: false` also includes older courses without the field.)
 const PUBLISHED = { published: mongoose.trusted({ $ne: false }) };
 
+// The price of a course in the visitor's own currency: its USD price times the market's rate.
+// Attached to every course as `pricing`, so every page shows what checkout would charge.
+const withLocalPricing = async (req, courses) => {
+    const country = normalizeCountry(req.query.country) || detectCountry(req) || 'EG';
+    const market = await findMarket(country);
+    if (!market) return courses;
+    const add = (course) => {
+        const usd = parsePrice(course.price);
+        return { ...course, pricing: { currency: market.currency, amount: usd ? coursePrice(market, usd) : 0 } };
+    };
+    return Array.isArray(courses) ? courses.map(add) : add(courses);
+};
+
 router.get('/courses', async (req, res) => {
     const courses = await Course.find(PUBLISHED).sort({ createdAt: 1 }).lean();
-    res.json(courses);
+    res.json(await withLocalPricing(req, courses));
 });
 
 router.get('/courses/:id', async (req, res) => {
     const course = await Course.findOne({ _id: req.params.id, ...PUBLISHED }).lean();
     if (!course) return res.status(404).json({ success: false, message: 'Course not found.' });
-    res.json(course);
+    res.json(await withLocalPricing(req, course));
 });
 
 // Only public profile fields – salary / attendance are internal data.
@@ -127,8 +142,12 @@ router.post('/login', authLimiter, async (req, res) => {
     }
 
     const user = await User.findOne({ email }).select('+password');
-    if (!user || !(await user.matchPassword(body.password))) {
-        return res.status(401).json({ success: false, message: 'Invalid email or password.' });
+    // Separate answers for an unknown email and a wrong password, as requested by the academy.
+    if (!user) {
+        return res.status(401).json({ success: false, message: 'No account found for this email. Please sign up first.' });
+    }
+    if (!(await user.matchPassword(body.password))) {
+        return res.status(401).json({ success: false, message: 'Incorrect password. Please try again or reset your password.' });
     }
     if (user.active === false) {
         return res.status(403).json({ success: false, message: 'This account has been suspended. Please contact the academy.' });
@@ -265,10 +284,17 @@ router.get('/checkout-options', async (req, res) => {
     const country = requested || detected || 'EG';
     const market = await findMarket(country);
     if (!market) return res.status(503).json({ success: false, message: 'Payments are not set up yet.' });
-    res.json({ detectedCountry: detected, country, market: await publicMarket(market) });
+    const pub = await publicMarket(market);
+    // With a courseId, `price` is that course's converted price, matching what /checkout charges.
+    if (isValidObjectId(req.query.courseId)) {
+        const course = await Course.findOne({ _id: req.query.courseId, ...PUBLISHED }).lean();
+        const usd = course ? parsePrice(course.price) : null;
+        if (usd !== null) pub.price = coursePrice(market, usd);
+    }
+    res.json({ detectedCountry: detected, country, market: pub });
 });
 
-router.post('/checkout', checkoutLimiter, optionalAuth, upload.single('screenshot'), async (req, res) => {
+router.post('/checkout', checkoutLimiter, optionalAuth, receiptUpload.single('screenshot'), async (req, res) => {
     const body = req.body || {};
     const fail = (status, message) => {
         discardUpload(req.file);
@@ -285,12 +311,12 @@ router.post('/checkout', checkoutLimiter, optionalAuth, upload.single('screensho
     if (listPrice === null) return fail(500, 'This course has an invalid price. Please contact the academy.');
     const isFree = listPrice === 0;
 
-    // Country, currency and price are decided HERE from the admin's market settings.
-    // Whatever price the browser displayed is ignored.
+    // Country, currency and price are decided HERE from the admin's market settings: the
+    // course's USD price times the market's rate. Whatever the browser displayed is ignored.
     const country = normalizeCountry(body.country) || detectCountry(req) || 'EG';
     const market = await findMarket(country);
     if (!market) return fail(503, 'Payments are not set up yet. Please contact the academy.');
-    const price = isFree ? 0 : market.price;
+    const price = isFree ? 0 : coursePrice(market, listPrice);
 
     let paymentMethod = '';
     if (!isFree) {
@@ -325,15 +351,16 @@ router.post('/checkout', checkoutLimiter, optionalAuth, upload.single('screensho
     if (duplicate) return fail(409, 'You are already enrolled in this course. Check your dashboard.');
 
     const age = Number.parseInt(body.age, 10);
+    const hasReceipt = !isFree && Boolean(req.file);
     const enrollment = new Enrollment({
         student: user._id,
         course: course._id,
         instructor: null,
         status: isFree ? 'Active' : 'Pending',
         // A receipt only moves the order to "Awaiting Verification". Only an admin can set it to Paid.
-        paymentStatus: isFree ? 'Paid' : req.file ? 'Awaiting Verification' : 'Pending',
+        paymentStatus: isFree ? 'Paid' : hasReceipt ? 'Awaiting Verification' : 'Pending',
         paymentMethod,
-        receiptUrl: isFree ? '' : fileUrl(req, req.file),
+        receiptUrl: '',
         country,
         currency: market.currency,
         amount: price,
@@ -341,8 +368,18 @@ router.post('/checkout', checkoutLimiter, optionalAuth, upload.single('screensho
         studentAge: age >= 3 && age <= 120 ? age : undefined,
         level: STUDENT_LEVELS.includes(body.level) ? body.level : '',
     });
-    if (isFree) discardUpload(req.file);
-    await enrollment.save();
+    if (hasReceipt) {
+        // The receipt is stored privately (database), never on a public file URL.
+        const privatePath = await saveReceipt({ enrollmentId: enrollment._id, studentId: user._id, file: req.file });
+        if (!privatePath) return fail(400, 'The receipt must be a real JPG, PNG or WEBP image.');
+        enrollment.receiptUrl = privatePath;
+    }
+    try {
+        await enrollment.save();
+    } catch (err) {
+        if (hasReceipt) await Receipt.deleteOne({ enrollment: enrollment._id });
+        throw err;
+    }
     await notifyAdmins(enrollment.receiptUrl ? 'receiptUploaded' : 'newEnrollment', { student: user.name, course: course.title }, '/admin');
 
     if (!isCard) {

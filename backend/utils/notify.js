@@ -1,6 +1,7 @@
 import Notification from '../models/Notification.js';
 import mongoose from 'mongoose';
 import User from '../models/User.js';
+import { emailNotification } from './notificationMail.js';
 
 const clean = (data = {}) => Object.fromEntries(
     Object.entries(data)
@@ -12,11 +13,24 @@ const clean = (data = {}) => Object.fromEntries(
  * Creates in-site notifications. Never throws: a failed notification must not break the
  * action that triggered it (payment, report…).
  */
-export const notify = async (userIds, type, data = {}, link = '') => {
+// A chat message is emailed only when the recipient has been away from the site
+// for longer than this (the bell polls every minute while a tab is visible).
+const ONLINE_WINDOW_MS = 2 * 60 * 1000;
+
+export const notify = async (userIds, type, data = {}, link = '', send) => {
     try {
         const ids = [...new Set((Array.isArray(userIds) ? userIds : [userIds]).filter(Boolean).map(String))];
         if (!ids.length) return;
-        await Notification.insertMany(ids.map((user) => ({ user, type, data: clean(data), link })));
+        const cleaned = clean(data);
+        await Notification.insertMany(ids.map((user) => ({ user, type, data: cleaned, link })));
+        // The same notification also goes out by email.
+        let users = await User.find({ _id: mongoose.trusted({ $in: ids }) }).select('email name lastSeenAt').lean();
+        // Chat messages: only when the recipient is away (the in-app notification is already
+        // limited to one per unread conversation, so this is never one email per message).
+        if (type === 'newMessage') {
+            users = users.filter((u) => !u.lastSeenAt || Date.now() - new Date(u.lastSeenAt).getTime() > ONLINE_WINDOW_MS);
+        }
+        await emailNotification(users, type, cleaned, link, send);
     } catch (err) {
         console.error('Notification error:', err.message);
     }

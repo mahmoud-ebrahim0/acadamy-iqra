@@ -1,3 +1,4 @@
+import Receipt from '../models/Receipt.js';
 import express from 'express';
 import mongoose from 'mongoose';
 import Course from '../models/Course.js';
@@ -604,6 +605,7 @@ router.delete('/enrollments/:id', async (req, res) => {
     if (!deleted) return res.status(404).json({ success: false, message: 'Enrollment not found.' });
     await Attendance.deleteMany({ enrollment: deleted._id });
     await ClassReport.deleteMany({ enrollment: deleted._id });
+    await Receipt.deleteOne({ enrollment: deleted._id });
     res.json({ success: true, message: 'Enrollment deleted successfully.' });
 });
 
@@ -756,8 +758,10 @@ router.put('/markets/:code', async (req, res) => {
 
     const currency = String(body.currency || '').trim().toUpperCase();
     if (!/^[A-Z]{3}$/.test(currency)) return res.status(400).json({ success: false, message: 'Currency must be a 3-letter code such as EGP, SAR or USD.' });
-    const price = parsePrice(body.price);
-    if (price === null || price > 10000000) return res.status(400).json({ success: false, message: 'Please enter a valid price.' });
+    // The conversion rate: 1 USD = `rate` of this currency. Every course price is its USD
+    // price times this number (1 for a USD market such as "Other countries").
+    const rate = parsePrice(body.rate);
+    if (rate === null || rate <= 0 || rate > 1000000) return res.status(400).json({ success: false, message: 'Please enter a valid rate (1 USD = rate of this currency).' });
     if (!Array.isArray(body.methods) || body.methods.length > 12) return res.status(400).json({ success: false, message: 'Invalid payment methods.' });
 
     const methods = [];
@@ -779,7 +783,7 @@ router.put('/markets/:code', async (req, res) => {
 
     const market = await Market.findOneAndUpdate(
         { code },
-        { $set: { code, name: cleanText(body.name, 80) || code, currency, price, methods, updatedAt: new Date() } },
+        { $set: { code, name: cleanText(body.name, 80) || code, currency, rate, methods, updatedAt: new Date() } },
         { upsert: true, returnDocument: 'after', runValidators: true }
     ).lean();
     res.json(market);

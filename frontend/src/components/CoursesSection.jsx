@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { API_URL } from '../utils/api';
-import { formatPrice } from '../utils/useCourse';
+import { coursePriceLabel } from '../utils/useCourse';
 import { useLang } from '../i18n/lang';
 
 /**
@@ -9,7 +9,7 @@ import { useLang } from '../i18n/lang';
  * "View All Courses" button; the /courses page shows everything.
  */
 const CoursesSection = ({ limit, showTitle = true }) => {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const navigate = useNavigate();
   const [coursesData, setCoursesData] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -84,7 +84,7 @@ const CoursesSection = ({ limit, showTitle = true }) => {
                     
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 'auto', borderTop: '1px solid rgba(0,0,0,0.05)', paddingTop: '1.5rem' }}>
                       <span style={{ color: 'var(--accent-color)', fontWeight: 'bold', fontSize: '1.2rem', fontFamily: 'var(--font-heading)' }}>
-                        {formatPrice(course.price, t('courses.free'))}
+                        {coursePriceLabel(course, t('courses.free'), lang)}
                       </span>
                       <button onClick={() => navigate(`/course/${course._id}`, { state: { course } })} className="btn-outline-primary">{t('courses.viewDetails')}</button>
                     </div>

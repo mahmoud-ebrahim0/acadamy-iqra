@@ -52,25 +52,27 @@ test('setup: admin, course, placeholder markets', async () => {
     assert.equal(markets?.status, 401); // admin only
     const list = await fetch(base + '/api/admin/markets', { headers: { Authorization: `Bearer ${adminToken}` } }).then((r) => r.json());
     assert.deepEqual(list.map((m) => m.code).sort(), ['DEFAULT', 'EG', 'SA']);
-    const prices = Object.fromEntries(list.map((m) => [m.code, `${m.price} ${m.currency}`]));
-    assert.deepEqual(prices, { EG: '1500 EGP', SA: '170 SAR', DEFAULT: '45 USD' });
+    const rates = Object.fromEntries(list.map((m) => [m.code, `${m.rate} ${m.currency}`]));
+    assert.deepEqual(rates, { EG: '50 EGP', SA: '3.75 SAR', DEFAULT: '1 USD' });
 });
 
 test('methods without real data are never offered', async () => {
     const r = await get('/api/client/checkout-options?country=EG');
     assert.equal(r.body.market.methods.length, 0);
     // enabling a bank method without details is refused
-    const bad = await json('/api/admin/markets/SA', 'PUT', adminToken, { name: 'Saudi Arabia', currency: 'SAR', price: 170, methods: [{ key: 'Bank Transfer', type: 'bank', enabled: true }] });
+    const bad = await json('/api/admin/markets/SA', 'PUT', adminToken, { name: 'Saudi Arabia', currency: 'SAR', rate: 3.75, methods: [{ key: 'Bank Transfer', type: 'bank', enabled: true }] });
     assert.equal(bad.status, 400);
+    const noRate = await json('/api/admin/markets/SA', 'PUT', adminToken, { name: 'Saudi Arabia', currency: 'SAR', methods: [] });
+    assert.equal(noRate.status, 400);
 });
 
 test('country detection, manual override and currency/price per market', async () => {
-    for (const [code, name, cur, price, methods] of [
-        ['EG', 'Egypt', 'EGP', 1500, [{ key: 'InstaPay', type: 'wallet', enabled: true, account: 'PLACEHOLDER@instapay' }, { key: 'Vodafone Cash', type: 'wallet', enabled: true, account: '01000000000' }, { ...bank, receivingCurrency: 'EGP', showFeesNote: false }]],
-        ['SA', 'Saudi Arabia', 'SAR', 170, [bank]],
-        ['DEFAULT', 'Other countries', 'USD', 45, [bank]],
+    for (const [code, name, cur, rate, methods] of [
+        ['EG', 'Egypt', 'EGP', 50, [{ key: 'InstaPay', type: 'wallet', enabled: true, account: 'PLACEHOLDER@instapay' }, { key: 'Vodafone Cash', type: 'wallet', enabled: true, account: '01000000000' }, { ...bank, receivingCurrency: 'EGP', showFeesNote: false }]],
+        ['SA', 'Saudi Arabia', 'SAR', 3.75, [bank]],
+        ['DEFAULT', 'Other countries', 'USD', 1, [bank]],
     ]) {
-        const r = await json(`/api/admin/markets/${code}`, 'PUT', adminToken, { name, currency: cur, price, methods });
+        const r = await json(`/api/admin/markets/${code}`, 'PUT', adminToken, { name, currency: cur, rate, methods });
         assert.equal(r.status, 200, JSON.stringify(r.body));
     }
     const eg = await get('/api/client/checkout-options', { 'x-vercel-ip-country': 'EG' });
@@ -83,7 +85,12 @@ test('country detection, manual override and currency/price per market', async (
     const de = await get('/api/client/checkout-options', { 'x-vercel-ip-country': 'DE' });
     assert.equal(de.body.country, 'DE');
     assert.equal(de.body.market.currency, 'USD');
-    assert.equal(de.body.market.price, 45);
+    assert.equal(de.body.market.rate, 1);
+    // with a courseId the answer carries that course's converted price (99 USD list price)
+    const priced = await get(`/api/client/checkout-options?courseId=${course._id}`, { 'x-vercel-ip-country': 'SA' });
+    assert.equal(priced.body.market.price, 371); // 99 x 3.75, rounded
+    const pricedEg = await get(`/api/client/checkout-options?courseId=${course._id}&country=EG`);
+    assert.equal(pricedEg.body.market.price, 4950); // 99 x 50
     // manual choice beats detection; unknown detection falls back to Egypt
     const manual = await get('/api/client/checkout-options?country=SA', { 'x-vercel-ip-country': 'DE' });
     assert.equal(manual.body.market.currency, 'SAR');
@@ -96,19 +103,21 @@ test('backend sets the price: a tampered browser price is ignored and saved on t
     const r = await checkout({ country: 'SA', email: 's1@t.test', receipt: true, extra: { price: '1', amount: '1', currency: 'USD' } });
     assert.equal(r.status, 201, JSON.stringify(r.body));
     const e = await Enrollment.findOne().sort({ enrolledAt: -1 }).lean();
-    assert.equal(e.amount, 170);
+    assert.equal(e.amount, 371); // 99 USD x 3.75 SAR, rounded
     assert.equal(e.currency, 'SAR');
     assert.equal(e.country, 'SA');
 });
 
-test('old orders keep their price when admin changes prices', async () => {
-    await json('/api/admin/markets/SA', 'PUT', adminToken, { name: 'Saudi Arabia', currency: 'SAR', price: 199, methods: [bank] });
+test('old orders keep their price when admin changes the rate', async () => {
+    await json('/api/admin/markets/SA', 'PUT', adminToken, { name: 'Saudi Arabia', currency: 'SAR', rate: 2, methods: [bank] });
     const old = await Enrollment.findOne({ country: 'SA' }).lean();
-    assert.equal(old.amount, 170);
+    assert.equal(old.amount, 371);
     const r = await checkout({ country: 'SA', email: 's2@t.test', receipt: true });
     assert.equal(r.status, 201);
     const fresh = await Enrollment.findOne({ student: (await User.findOne({ email: 's2@t.test' }))._id }).lean();
-    assert.equal(fresh.amount, 199);
+    assert.equal(fresh.amount, 198); // 99 USD x 2 SAR
+    // restore for later tests
+    await json('/api/admin/markets/SA', 'PUT', adminToken, { name: 'Saudi Arabia', currency: 'SAR', rate: 3.75, methods: [bank] });
 });
 
 test('methods not enabled for the country are refused', async () => {
@@ -161,9 +170,33 @@ test('receipt upload rejects non-images', async () => {
     assert.equal(r.status, 400);
 });
 
+test('course list and course page carry the price in the visitor currency', async () => {
+    const sa = await get('/api/client/courses', { 'x-vercel-ip-country': 'SA' });
+    const c = sa.body.find((x) => String(x._id) === String(course._id));
+    assert.deepEqual(c.pricing, { currency: 'SAR', amount: 371 });
+    const eg = await get(`/api/client/courses/${course._id}?country=EG`);
+    assert.deepEqual(eg.body.pricing, { currency: 'EGP', amount: 4950 });
+    const us = await get('/api/client/courses', { 'x-vercel-ip-country': 'US' });
+    assert.deepEqual(us.body[0].pricing, { currency: 'USD', amount: 99 });
+    const free = await Course.create({ title: 'Free', description: 'd', price: '0', level: 'Beginner' });
+    const fr = await get(`/api/client/courses/${free._id}?country=EG`);
+    assert.deepEqual(fr.body.pricing, { currency: 'EGP', amount: 0 });
+});
+
+test('coursePrice rounds sensibly and survives a broken rate', async () => {
+    const { coursePrice } = await import('../utils/markets.js');
+    assert.equal(coursePrice({ rate: 3.75 }, 99), 371);
+    assert.equal(coursePrice({ rate: 50 }, 99), 4950);
+    assert.equal(coursePrice({ rate: 51.3 }, 50), 2565); // rounds to a step of 5
+    assert.equal(coursePrice({ rate: 50.7 }, 100), 5070);
+    assert.equal(coursePrice({ rate: 1 }, 45), 45);
+    assert.equal(coursePrice({ rate: 0 }, 45), 45); // broken rate falls back to 1
+    assert.equal(coursePrice({ rate: 50 }, 0), 0);
+});
+
 test('student API never exposes bank accounts of other markets or admin data', async () => {
     const r = await get('/api/client/checkout-options?country=DE');
     const text = JSON.stringify(r.body);
-    assert.ok(!text.includes('1500'));
+    assert.ok(!text.includes('PLACEHOLDER@instapay'));
     assert.ok(!('_id' in r.body.market));
 });

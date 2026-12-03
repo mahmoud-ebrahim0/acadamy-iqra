@@ -1,8 +1,8 @@
 import mongoose from 'mongoose';
 
 // One document per selling market (a country, or DEFAULT for every other country).
-// The admin edits price, currency, enabled payment methods and bank details from the dashboard,
-// so adding a country or a payment method later needs no code change or rebuild.
+// The admin edits the conversion rate, currency, enabled payment methods and bank details from
+// the dashboard, so adding a country or a payment method later needs no code change or rebuild.
 export const METHOD_TYPES = ['wallet', 'bank'];
 
 const methodSchema = new mongoose.Schema({
@@ -31,7 +31,11 @@ const marketSchema = new mongoose.Schema({
     code: { type: String, required: true, unique: true, uppercase: true, trim: true, match: /^([A-Z]{2}|DEFAULT)$/ },
     name: { type: String, trim: true, maxlength: 80, default: '' },
     currency: { type: String, required: true, uppercase: true, trim: true, match: /^[A-Z]{3}$/ },
-    price: { type: Number, required: true, min: 0, max: 10000000 },
+    // 1 USD = `rate` of this market's currency. The price shown and charged for a course is its
+    // USD price times this rate, so the admin writes one number per country (e.g. 50 for Egypt).
+    rate: { type: Number, min: 0, max: 1000000, default: 1 },
+    // Legacy flat price per market, kept for old records; no longer used for charging.
+    price: { type: Number, min: 0, max: 10000000, default: 0 },
     methods: { type: [methodSchema], default: [] },
     updatedAt: { type: Date, default: Date.now },
 });
